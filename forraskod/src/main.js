@@ -1319,7 +1319,7 @@ function showTitle() {
   cam.yaw = TITLE_SPOT.yaw + 2.4; cam.pitch = 0.1; cam.zoom = 1;
   const box = $('titleBox');
   const has = !!S;
-  box.innerHTML = `<div class="logo">Vágtavölgy</div><p>Lovas kaland a saját lovaddal</p>
+  box.innerHTML = `<div class="logo">Vágtavölgy</div><p>Lovas kaland a saját lovaddal</p>${justUpdated ? '<p style="color:#2e8a4e">✨ Frissítve a legújabb változatra!</p>' : ''}
     ${has ? `<button class="big" id="tContinue">Folytatás – ${S.horses.map((d) => esc(d.name)).join(', ')}</button><button class="big ghost" id="tNew">Új játék</button>` : newHorseForm()}`;
   $('title').classList.remove('hide');
   if (has) {
@@ -1715,4 +1715,25 @@ function updateCamera(dt) {
   } else if (camera.view && camera.view.enabled) camera.clearViewOffset();
 }
 
-setTimeout(init, 40);
+// ---------- frissítés: ha a háttérből visszatérve újabb kiadás van fent, újratölt ----------
+let justUpdated = false;
+function setupUpdates() {
+  if (!window.__BUILD || location.protocol !== 'https:') return;
+  let hiddenAt = 0;
+  const check = async (force) => {
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+      const j = await r.json(); if (!j.v || j.v === window.__BUILD) return;
+      let tried = null; try { tried = sessionStorage.getItem('vvUpdTo'); } catch (e) { }
+      if (tried === j.v) return; // már próbáltuk: ne töltsön újra körbe-körbe
+      if (!force && R.mode !== 'title') return;
+      save(); try { sessionStorage.setItem('vvUpdTo', j.v); } catch (e) { }
+      location.reload();
+    } catch (e) { }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 60000) check(true); });
+  setTimeout(() => check(false), 2500);
+  try { if (sessionStorage.getItem('vvUpdTo') === window.__BUILD) { sessionStorage.removeItem('vvUpdTo'); justUpdated = true; const p = R.mode === 'title' && document.querySelector('#titleBox p'); if (p) p.insertAdjacentHTML('afterend', '<p style="color:#2e8a4e">✨ Frissítve a legújabb változatra!</p>'); } } catch (e) { }
+}
+
+setTimeout(() => { init(); setupUpdates(); }, 40);
