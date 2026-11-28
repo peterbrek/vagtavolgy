@@ -1,8 +1,8 @@
 // Offline működés + automatikus frissítés.
 // A játék (index.html) internet mellett mindig a hálózatról jön, így minden indításkor a legújabb fut;
 // internet nélkül a tárolt példány indul. Az ikonok és a manifest a tárolóból jönnek.
-const CACHE = 'vagtavolgy-v12';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png?v=2', './icon-192.png?v=2', './icon-512.png?v=2'];
+const CACHE = 'vagtavolgy-v13';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png?v=3', './icon-192.png?v=3', './icon-512.png?v=3'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
