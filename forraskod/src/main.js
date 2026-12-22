@@ -321,7 +321,10 @@ function readKeys() {
 }
 
 // ---------- lovaglás ----------
-const groundY = (x, z) => (house && house.onFloor(x, z)) ? house.floorY() : world.heightAt(x, z) + (world.inArena(x, z) ? 0.04 : world.inYard(x, z) ? 0.035 : 0);
+// a tó: télen befagy (korcsolyázni lehet rajta), nyáron úszni lehet benne
+const inLake = (x, z) => Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 32;
+const onIce = (x, z) => !!S && S.season === 'tel' && inLake(x, z) && world.heightAt(x, z) < WATER + 0.02;
+const groundY = (x, z) => onIce(x, z) ? WATER + 0.03 : (house && house.onFloor(x, z)) ? house.floorY() : world.heightAt(x, z) + (world.inArena(x, z) ? 0.04 : world.inYard(x, z) ? 0.035 : 0);
 function gaitFor(v, prev) {
   const order = ['stand', 'walk', 'trot', 'canter', 'gallop'], th = [0.12, 2.9, 5.9, 10.2];
   let i = 0; while (i < 4 && v >= th[i]) i++;
@@ -535,9 +538,11 @@ function rideUpdate(dt) {
   let nx = R.x + fx * R.v * dt, nz = R.z + fz * R.v * dt;
   const hN = world.heightAt(nx, nz);
   const steep = (hN - hC) / Math.max(R.v * dt, 1e-3);
-  if (hN < WATER - 1.25 || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18 || (steep > 1.05 && R.v > 0.1)) {
+  const iceN = onIce(nx, nz), lakeN = inLake(nx, nz);
+  if (hN < WATER - 1.25 || iceN || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18 || (steep > 1.05 && R.v > 0.1)) {
     nx = R.x; nz = R.z; if (!R.jump.active) R.v *= 0.3;
-    if (hN < WATER - 1.25) msgOnce('deep', 'Ott már túl mély a víz!');
+    if (iceN) msgOnce('iceride', 'A befagyott tóra lóval nem lehet. Szállj le, és korcsolyázz! ⛸️', 12);
+    else if (hN < WATER - 1.25) msgOnce('deep', lakeN && S.season === 'nyar' ? 'Lóval itt már túl mély. Szállj le, és ússz egyet! 🏊' : 'Ott már túl mély a víz!');
     else msgOnce('steep', 'Arra túl meredek.');
   }
   // ütközés két körrel (mar, far)
@@ -594,6 +599,19 @@ function footUpdate(dt) {
   const k = readKeys();
   let jx = input.jx, jy = input.jy, m = input.m, run = input.gallop;
   if (k) { jx = k.jx; jy = k.jy; m = k.m; run = run || k.gallop; }
+  // a tavon: télen korcsolya, nyáron úszás
+  if (R.mode === 'foot') {
+    const ice = onIce(R.x, R.z), depth = WATER - world.heightAt(R.x, R.z), lake = inLake(R.x, R.z);
+    if (ice && !R.skate) { R.skate = true; R.vx = Math.sin(R.yaw) * R.v; R.vz = Math.cos(R.yaw) * R.v; rider.setOutfit('skate'); leaveShoreWithHorse(); msgOnce('skate', 'Korcsolyázz! ⛸️ Húzd az ujjad arra, amerre siklanál; visszafelé húzva megállsz.', 120); }
+    else if (!ice && R.skate) { R.skate = false; R.v = Math.min(R.v, 2.2); rider.setOutfit('ride'); }
+    const swimNow = S.season === 'nyar' && lake && depth > (R.swim ? 0.85 : 1.0);
+    if (swimNow && !R.swim) { R.swim = true; rider.setOutfit('swim'); leaveShoreWithHorse(); msgOnce('swim', 'Úszol! 🏊 Húzd az ujjad arra, amerre úsznál.', 120); sound.splash && sound.splash(1); }
+    else if (!swimNow && R.swim) R.swim = false;
+    if (!R.swim && rider.outfit === 'swim' && depth < 0.25) rider.setOutfit('ride');
+    if (!R.skate && !R.swim) R.shore = { x: R.x, z: R.z };
+    if (R.skate) return skateUpdate(dt, m, jx, jy, run);
+    if (R.swim) return swimUpdate(dt, m, jx, jy, run);
+  }
   let vt = 0;
   if (m > 0.12) {
     const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
@@ -601,12 +619,18 @@ function footUpdate(dt) {
     R.yaw = dampAngle(R.yaw, desired, 11, dt);
     vt = run || m > 0.88 ? 4.0 : lerp(0.8, 1.7, clamp((m - 0.12) / 0.6, 0, 1));
     if (R.mode === 'house') vt = Math.min(vt, 2.0);
+    else { const dC = WATER - world.heightAt(R.x, R.z); if (dC > 0.12 && !onIce(R.x, R.z)) vt *= clamp(1 - dC * 0.55, 0.45, 1); }
   }
   R.v = damp(R.v, vt, vt > R.v ? 7 : 12, dt);
   const fx = Math.sin(R.yaw), fz = Math.cos(R.yaw);
   let nx = R.x + fx * R.v * dt, nz = R.z + fz * R.v * dt;
   const hC = world.heightAt(R.x, R.z), hN = world.heightAt(nx, nz), steep = (hN - hC) / Math.max(R.v * dt, 1e-3);
-  if (WATER - hN > 0.45 || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18 || steep > 1.4) { nx = R.x; nz = R.z; if (WATER - hN > 0.45) msgOnce('deep', 'Ott már túl mély a víz!'); }
+  // gázolás a tóban: lassít; nyáron mélyebben úszni lehet, télen a jégre rá lehet lépni
+  const dN = WATER - hN, iceN = onIce(nx, nz), swimOK = S.season === 'nyar' && inLake(nx, nz);
+  if ((dN > 0.45 && !iceN && !swimOK) || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18 || (steep > 1.4 && !iceN)) {
+    nx = R.x; nz = R.z;
+    if (dN > 0.45 && !iceN) msgOnce('deep', inLake(nx, nz) && S.season !== 'tel' ? 'Ilyenkor túl hideg a víz az úszáshoz. Nyáron lehet úszni! 🏊' : 'Ott már túl mély a víz!', 10);
+  }
   const p = { x: nx, z: nz }; world.resolve(p, 0.27, 0, 'foot'); pushFromHorses(p, 0.3, -1); nx = p.x; nz = p.z;
   R.px = R.x; R.pz = R.z; R.x = nx; R.z = nz;
   setIndoors(house.contains(R.x, R.z));
@@ -614,6 +638,51 @@ function footUpdate(dt) {
   // lépések hangja
   const ph = rider.wph || 0, step = Math.floor(ph * 2);
   if (R.v > 0.4 && step !== R.lastStep) { R.lastStep = step; if (sound.ctx) sound.hoof(R.mode === 'house' ? 'hard' : surfaceAt(R.x, R.z), 0.6, 0.25); }
+}
+
+// ha a lovat vezetted, a parton marad
+function leaveShoreWithHorse() { if (R.lead >= 0) { const d = S.horses[R.lead]; stopLead(); toast(`${d.name} a parton vár rád. 🐴`); } }
+const joyYaw = (jx, jy) => { const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw); return input.absYaw != null ? input.absYaw : Math.atan2(fx * jy + rx * jx, fz * jy + rz * jx); };
+// korcsolyázás: tehetetlenség, a sebesség lassan a test irányába fordul (él), visszafelé húzva fékez
+function skateUpdate(dt, m, jx, jy, run) {
+  let push = false;
+  const sp0 = Math.hypot(R.vx, R.vz), hv = sp0 > 0.05 ? Math.atan2(R.vx, R.vz) : R.yaw;
+  let sp = sp0;
+  if (m > 0.12) {
+    const want = joyYaw(jx, jy), back = Math.abs(wrapAngle(want - hv)) > 2.3 && sp > 0.8;
+    if (back) { sp = Math.max(0, sp - 7 * dt); R.braking = true; }
+    else { R.braking = false; R.yaw = dampAngle(R.yaw, want, 4.5, dt); push = true; sp += (run || m > 0.88 ? 4.0 : 2.3) * dt * clamp(1 - sp / (run || m > 0.88 ? 7.5 : 5.2), 0, 1) * 1.6; }
+  } else R.braking = false;
+  sp *= Math.exp(-dt * (push ? 0.12 : 0.45));
+  const nh = dampAngle(hv, R.yaw, push ? 3.2 : 1.2, dt);
+  R.vx = Math.sin(nh) * sp; R.vz = Math.cos(nh) * sp; R.v = sp; R.skPush = push;
+  if (!push && sp > 0.6 && !R.braking) R.yaw = dampAngle(R.yaw, nh, 2, dt);
+  let nx = R.x + R.vx * dt, nz = R.z + R.vz * dt;
+  if (Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18) { nx = R.x; nz = R.z; R.vx = R.vz = 0; }
+  const p = { x: nx, z: nz }; world.resolve(p, 0.27, 0, 'foot'); pushFromHorses(p, 0.3, -1);
+  if (Math.hypot(p.x - nx, p.z - nz) > 1e-3) { R.vx *= 0.3; R.vz *= 0.3; }
+  R.px = R.x; R.pz = R.z; R.x = p.x; R.z = p.z;
+  pickups(dt);
+  // korcsolyaél hangja és jégpor minden rúgásnál, fékezéskor sistergés
+  const st = Math.floor(rider.sph * 2);
+  if (push && st !== R.lastStep) { R.lastStep = st; if (sound.ctx) sound.skate(0.5 + sp * 0.08);
+    const s = st === 0 ? 1 : -1, lx = Math.cos(R.yaw) * 0.25 * s, lz = -Math.sin(R.yaw) * 0.25 * s;
+    for (let i = 0; i < 6; i++) parts.dust.emit(tmpV.set(R.x + lx - Math.sin(R.yaw) * 0.3, WATER + 0.06, R.z + lz - Math.cos(R.yaw) * 0.3), (Math.random() - 0.5) * 1.2 + lx * 3, 0.4 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2 + lz * 3, 0.7, 0.12, new THREE.Color('#eef6ff'), -3, 1.2); }
+  if (R.braking && Math.random() < dt * 30) { parts.dust.emit(tmpV.set(R.x, WATER + 0.06, R.z), (Math.random() - 0.5) * 2, 0.5 + Math.random(), (Math.random() - 0.5) * 2, 0.6, 0.15, new THREE.Color('#ffffff'), -3, 1); if (sound.ctx && Math.random() < dt * 6) sound.skate(0.8); }
+}
+// úszás (nyáron a tóban): lassabb, a fej a víz fölött, karcsapásonként csobbanás
+function swimUpdate(dt, m, jx, jy, run) {
+  let vt = 0;
+  if (m > 0.12) { R.yaw = dampAngle(R.yaw, joyYaw(jx, jy), 3.2, dt); vt = run || m > 0.88 ? 2.3 : lerp(0.6, 1.5, clamp((m - 0.12) / 0.6, 0, 1)); }
+  R.v = damp(R.v, vt, vt > R.v ? 2.2 : 1.6, dt);
+  let nx = R.x + Math.sin(R.yaw) * R.v * dt, nz = R.z + Math.cos(R.yaw) * R.v * dt;
+  if (!inLake(nx, nz) && WATER - world.heightAt(nx, nz) > 0.45) { nx = R.x; nz = R.z; }
+  const p = { x: nx, z: nz }; world.resolve(p, 0.3, 0, 'foot'); pushFromHorses(p, 0.3, -1);
+  R.px = R.x; R.pz = R.z; R.x = p.x; R.z = p.z;
+  pickups(dt);
+  const st = Math.floor(rider.swph * 1 + 0.55);
+  if (st !== R.lastStroke) { R.lastStroke = st; if (R.v > 0.25) { if (sound.ctx) sound.splash(0.35 + R.v * 0.2);
+    for (let i = 0; i < 10; i++) parts.dust.emit(tmpV.set(R.x + Math.sin(R.yaw) * 0.45 + (Math.random() - 0.5) * 0.6, WATER + 0.05, R.z + Math.cos(R.yaw) * 0.45 + (Math.random() - 0.5) * 0.6), (Math.random() - 0.5) * 1.4, 1 + Math.random() * 1.2, (Math.random() - 0.5) * 1.4, 0.55, 0.12, new THREE.Color('#e8f4ff'), -9, 0.5); } }
 }
 
 // ---------- pickup + lószállító ----------
@@ -666,7 +735,7 @@ function enterTruck() {
   if (R.trl || R.mode === 'drive') return;
   stopLead(); leaveHouse();
   R.mode = 'drive'; R.pose = null; R.v = 0;
-  rider.detach(rig.seat); rider.setHelmet(false); rider.root.visible = true;
+  rider.detach(rig.seat); rider.setOutfit('ride'); rider.setHelmet(false); rider.root.visible = true;
   const c = rig.center(); R.x = c.x; R.z = c.z; R.yaw = rig.yaw;
   cam.yaw = rig.yaw; cam.pitch = 0.36; cam.user = 9; cam.zoom = 1; cam.target.set(c.x, world.heightAt(c.x, c.z) + 2.2, c.z);
   $('hud').classList.remove('foot'); $('hud').classList.add('drive'); $('careHint').classList.add('hide');
@@ -794,6 +863,7 @@ function updateOwned(dt) {
         e.v = damp(e.v, want, 3.5, dt);
         if (e.v > 0.15) d.yaw = dampAngle(d.yaw, Math.atan2(dx, dz), 3.2, dt);
         const p = { x: d.x + Math.sin(d.yaw) * e.v * dt, z: d.z + Math.cos(d.yaw) * e.v * dt };
+        if (onIce(p.x, p.z) || WATER - world.heightAt(p.x, p.z) > 1.1) { p.x = d.x; p.z = d.z; e.v = 0; }
         world.resolve(p, 0.45, 0); d.x = p.x; d.z = p.z;
       } else e.v = damp(e.v, 0, 4, dt);
       x = d.x; z = d.z; yaw = d.yaw;
@@ -967,7 +1037,7 @@ function startRide() {
   stopLead(); leaveHouse(); R.trl = null; if (rig) { rig.v = 0; rig.steer = 0; }
   const d = S.horses[S.cur];
   d.loc = 'ride'; R.mode = 'ride'; R.pose = null; R.jump.active = false; R.jump.queued = null; R.lift = 0; R.refuse = 0; R.drink = 0;
-  horse = herd[S.cur].h; rider.attach(horse);
+  horse = herd[S.cur].h; rider.setOutfit('ride'); R.skate = R.swim = false; rider.attach(horse);
   cam.yaw = R.yaw; cam.pitch = 0.26; cam.user = 9; cam.target.set(R.x, 1.9, R.z);
   $('care').classList.add('hide'); $('hud').classList.remove('hide'); $('hud').classList.remove('foot'); $('hud').classList.remove('drive'); $('title').classList.add('hide');
   $('hname').textContent = S.name;
@@ -992,7 +1062,7 @@ function dismount() {
   save();
 }
 function goFoot(x = R.x, z = R.z, yaw = R.yaw) {
-  rider.detach(walker); rider.setHelmet(true); if (rig) { rig.v = 0; rig.steer = 0; }
+  rider.detach(walker); rider.setOutfit('ride'); rider.setHelmet(true); R.skate = R.swim = false; if (rig) { rig.v = 0; rig.steer = 0; }
   R.mode = 'foot'; R.pose = null; R.x = x; R.z = z; R.yaw = yaw; R.v = 0; R.px = x; R.pz = z; R.lift = 0; R.jump.active = false;
   const p = { x, z }; world.resolve(p, 0.3, 0); R.x = p.x; R.z = p.z;
   $('care').classList.add('hide'); $('hud').classList.remove('hide'); $('hud').classList.add('foot'); $('hud').classList.remove('drive'); $('title').classList.add('hide'); $('careHint').classList.add('hide');
@@ -1366,7 +1436,7 @@ function openBigMap() {
   ctx.strokeStyle = 'rgba(120,85,50,.0)';
   for (const it of (xmasOn() ? props.gifts : props.horseshoes).items) if (!it.taken) { const [x, y] = toS(it.x, it.z); ctx.fillStyle = xmasOn() ? '#e0453c' : '#ffd23a'; ctx.strokeStyle = xmasOn() ? '#fff2c0' : '#7a5200'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill(); ctx.stroke(); }
   const label = (txt, x, z) => { const [sx, sy] = toS(x, z); ctx.font = 'bold 27px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(txt, sx, sy); ctx.fillStyle = '#2a2733'; ctx.fillText(txt, sx, sy); };
-  label('🏠 Istálló', STABLE.x, STABLE.z - 10); label('🏁 Aréna', ARENA.x, ARENA.z - ARENA.hd - 6); label('Tó', LAKE.x, LAKE.z);
+  label('🏠 Istálló', STABLE.x, STABLE.z - 10); label('🏁 Aréna', ARENA.x, ARENA.z - ARENA.hd - 6); label(S.season === 'tel' ? '⛸️ Tó (jég)' : S.season === 'nyar' ? '🏊 Tó' : 'Tó', LAKE.x, LAKE.z);
   for (const L of props.landmarks) if (!['to'].includes(L.key)) label((S.found.includes(L.key) ? '' : '❔ ') + L.name, L.x, L.z + (L.key === 'vizeses' ? 14 : L.key === 'vadlovak' ? -38 : 0));
   { const hp = fauna.herdPos(), [hx, hy] = toS(hp.x, hp.z); ctx.font = '46px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🐴', hx, hy); ctx.textBaseline = 'alphabetic'; }
   S.horses.forEach((d, i) => { if (d.loc !== 'out' || (R.mode === 'ride' && i === S.cur)) return; const [x, y] = toS(d.x, d.z), c = COATS[d.coat] || COATS.pej; ctx.fillStyle = c.base; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill(); ctx.stroke(); label(d.name, d.x, d.z - 14); });
@@ -1442,11 +1512,11 @@ function updateHud() {
   const nearStable = Math.abs(R.x - STABLE.x) < STABLE.w / 2 + 2 && R.z > STABLE.z && R.z < TIE.z + 7;
   const foot = R.mode === 'foot', inHouse = R.mode === 'house';
   const drive = R.mode === 'drive';
-  $('gaitlbl').textContent = R.mode === 'ride' ? (R.jump.active ? 'Ugrás!' : GAIT_HU[R.gait]) : drive ? `${Math.round(Math.abs(rig.v) * 3.6)} km/h` : inHouse ? (R.pose ? '' : 'Otthon') : R.v > 2.6 ? 'Futás' : R.v > 0.2 ? 'Séta' : 'Gyalog';
-  $('btnGallop').textContent = R.mode === 'ride' ? 'Galopp' : drive ? 'Duda' : 'Futás';
+  $('gaitlbl').textContent = R.mode === 'ride' ? (R.jump.active ? 'Ugrás!' : GAIT_HU[R.gait]) : drive ? `${Math.round(Math.abs(rig.v) * 3.6)} km/h` : inHouse ? (R.pose ? '' : 'Otthon') : R.skate ? (R.braking ? 'Fékezés' : 'Korcsolya') : R.swim ? 'Úszás' : R.v > 2.6 ? 'Futás' : R.v > 0.2 ? 'Séta' : 'Gyalog';
+  $('btnGallop').textContent = R.mode === 'ride' ? 'Galopp' : drive ? 'Duda' : R.skate || R.swim ? 'Gyorsan' : 'Futás';
   if (R.mode === 'ride') {
     if (nearStable && R.v < 3) html += B('stable', '🧽 Gondozás') + B('box', '📥 Boxba', S.cur);
-    if ((WATER - world.heightAt(R.x, R.z) > 0.05 || world.creekDist(R.x, R.z) < 1.8 || Math.hypot(R.x - world.pool.x, R.z - world.pool.z) < 5.5) && R.v < 1.5 && R.drink <= 0) html += B('drink', '💧 Itatás');
+    if (((WATER - world.heightAt(R.x, R.z) > 0.05 && !onIce(R.x, R.z)) || world.creekDist(R.x, R.z) < 1.8 || Math.hypot(R.x - world.pool.x, R.z - world.pool.z) < 5.5) && R.v < 1.5 && R.drink <= 0) html += B('drink', '💧 Itatás');
     const nw = fauna.nearestWild(R.x, R.z);
     if (nw && nw.d < 5.5 && R.v < 1.2 && S.inv.alma > 0) html += B('feedwild', `🍎 Almát adok: ${esc(nw.w.name)}`);
     if (R.v < 2.2 && !R.jump.active && R.drink <= 0 && !R.course.active) html += B('dismount', '⬇️ Leszállok');
@@ -1595,9 +1665,15 @@ function update(dt) {
       if (P.kind === 'lie' && Math.random() < dt * 0.6) parts.star.emit(tmpV.set(P.x, fy + P.y + 0.5, P.z - 0.6), 0.1, 0.35, 0, 2.2, 0.12, new THREE.Color('#cfe0ff'), 0, 0.8);
     } else {
       const gy = R.mode === 'house' ? house.floorY() : groundY(R.x, R.z);
-      walker.position.set(R.x, gy + 0.915, R.z); walker.rotation.set(0, R.yaw, 0); rider.root.rotation.set(0, 0, 0);
+      if (R.swim) {
+        // úszás: a test a felszín alatt fekszik, csak a fej és a vállak látszanak; nyugalomban függőlegesebb (taposás)
+        const k = clamp(R.v / 1.2, 0, 1); R.swimTilt = damp(R.swimTilt || 0.4, lerp(0.35, 1.1, k), 3, dt);
+        walker.position.set(R.x, WATER + 0.13 - 0.52 * Math.cos(R.swimTilt) + Math.sin(time * 3.1) * 0.025, R.z); walker.rotation.set(0, R.yaw, 0); rider.root.rotation.set(R.swimTilt, 0, 0);
+      } else {
+        walker.position.set(R.x, gy + 0.915 + (R.skate ? 0.065 : 0), R.z); walker.rotation.set(0, R.yaw, 0); rider.root.rotation.set(0, 0, 0);
+      }
     }
-    rider.updateFoot(dt, { v: R.v, pose: P ? P.kind : 'stand' });
+    rider.updateFoot(dt, { v: R.v, pose: P ? P.kind : R.swim ? 'swim' : R.skate ? 'skate' : 'stand', push: R.skPush });
     walker.updateMatrixWorld(true);
   }
   rigUpdate(dt);
@@ -1613,7 +1689,8 @@ function update(dt) {
   world.sky.position.copy(camera.position);
   props.update(dt, time); house.update(time); (xmasOn() ? props.gifts : props.horseshoes).update(time, camera.position); house.cull(camera.position); props.cullXmas(camera.position); props.collectUpdate(time, camera.position);
   world.fallUniform.value = time;
-  const fev = fauna.update(dt, time, { px: R.x, pz: R.z, pv: mounted || onFoot || driving ? R.v : 0, cx: camera.position.x, cz: camera.position.z, mode: onFoot ? 'ride' : R.mode, who: R.mode, others: ownSpots() });
+  const onLake = onFoot && (R.skate || R.swim) && R.shore;
+  const fev = fauna.update(dt, time, { px: onLake ? R.shore.x : R.x, pz: onLake ? R.shore.z : R.z, pv: onLake ? 0 : mounted || onFoot || driving ? R.v : 0, cx: camera.position.x, cz: camera.position.z, mode: onFoot ? 'ride' : R.mode, who: R.mode, others: ownSpots() });
   if (mounted || onFoot || driving) for (const e of fev) {
     if (e.type === 'flee') msgOnce('flee', driving ? 'A vadlovak megijedtek a kocsitól!' : 'A vadlovak megijedtek! Lassan, lépésben közelíts hozzájuk.', 20);
     if (e.type === 'curious') msgOnce('cur', `${e.name} kíváncsian közelebb jön…`, 25);
@@ -1689,8 +1766,8 @@ function updateCamera(dt) {
     if (cam.user > 1.3 && Math.abs(rig.v) > 0.5) { cam.yaw = dampAngle(cam.yaw, rig.yaw, 1.8 * clamp(Math.abs(rig.v) / 4, 0.3, 1), dt); cam.pitch = damp(cam.pitch, 0.36, 1.2, dt); }
     cam.target.x = damp(cam.target.x, tgt.x, 12, dt); cam.target.z = damp(cam.target.z, tgt.z, 12, dt); cam.target.y = damp(cam.target.y, tgt.y, 6, dt);
   } else if (R.mode === 'foot') {
-    tgt = tmpV3.set(R.x, groundY(R.x, R.z) + 1.4, R.z);
-    dist = 3.9 * (portrait ? 1.3 : 1) * (cam.zoom || 1);
+    tgt = tmpV3.set(R.x, R.swim ? WATER + 0.7 : groundY(R.x, R.z) + (R.skate ? 1.35 : 1.4), R.z);
+    dist = (R.skate ? 4.6 : R.swim ? 4.2 : 3.9) * (portrait ? 1.3 : 1) * (cam.zoom || 1);
     if (cam.user > 1.3 && R.v > 0.5) { cam.yaw = dampAngle(cam.yaw, R.yaw, 1.6, dt); cam.pitch = damp(cam.pitch, 0.26, 1.2, dt); }
     cam.target.x = damp(cam.target.x, tgt.x, 12, dt); cam.target.z = damp(cam.target.z, tgt.z, 12, dt); cam.target.y = damp(cam.target.y, tgt.y, 7, dt);
   } else if (R.mode === 'house') {
@@ -1720,7 +1797,7 @@ function updateCamera(dt) {
     if (R.mode === 'house') camera.position.y = Math.min(camera.position.y, house.ceilingY() - 0.22);
   }
   { const fov = R.mode === 'house' ? (portrait ? 80 : 70) : (portrait ? 62 : 55); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = damp(camera.fov, fov, 6, dt); camera.updateProjectionMatrix(); } }
-  const gyc = world.heightAt(camera.position.x, camera.position.z) + 0.5;
+  const gyc = Math.max(world.heightAt(camera.position.x, camera.position.z), inLake(camera.position.x, camera.position.z) ? WATER + 0.1 : -99) + 0.5;
   if (camera.position.y < gyc) camera.position.y = gyc;
   if (cam.shake > 0) { cam.shake -= dt; camera.position.y += (Math.random() - 0.5) * cam.shake * 0.4; }
   camera.lookAt(cam.target);

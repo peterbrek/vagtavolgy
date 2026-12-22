@@ -23,6 +23,8 @@ function ik2(L1, L2, y, z, bendForward) {
   return [t1, t2];
 }
 
+const SKATE_STEEL = new THREE.MeshStandardMaterial({ color: '#d8dde2', roughness: 0.25, metalness: 0.9 });
+const SKATE_BOOT = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.6 });
 export class Rider {
   constructor(horse) {
     this.horse = horse;
@@ -114,8 +116,20 @@ export class Rider {
       const ft = new THREE.Group(); ft.position.y = -0.4; kn.add(ft);
       mesh(footGeo, M.boots, ft);
       const heel = mesh(new THREE.BoxGeometry(0.05, 0.03, 0.04), M.boots, ft); heel.position.set(0, -0.052, -0.03);
+      // korcsolya (csak a jégen látszik): fehér cipő-perem, ezüst él
+      const sk = new THREE.Group(); sk.visible = false; ft.add(sk); this.skates = this.skates || []; this.skates.push(sk);
+      const blade = mesh(new THREE.BoxGeometry(0.008, 0.035, 0.24), SKATE_STEEL, sk, false); blade.position.set(0, -0.075, 0.04);
+      const tip = mesh(new THREE.CylinderGeometry(0.0175, 0.0175, 0.008, 10, 1, false, 0, Math.PI), SKATE_STEEL, sk, false); tip.rotation.set(0, 0, Math.PI / 2); tip.position.set(0, -0.075, 0.16);
+      for (const z of [-0.03, 0.1]) { const st = mesh(new THREE.BoxGeometry(0.012, 0.04, 0.012), SKATE_STEEL, sk, false); st.position.set(0, -0.055, z); }
+      const sole = mesh(new THREE.BoxGeometry(0.075, 0.025, 0.2), SKATE_BOOT, sk); sole.position.set(0, -0.045, 0.045);
       this.legs.push({ s, plane, th, kn, ft });
     }
+    { const sc = this.scarf = new THREE.Group(); sc.visible = false; this.torso.add(sc);
+      const knit = std('#c8261f', 0.95);
+      const ring = mesh(new THREE.TorusGeometry(0.068, 0.03, 8, 18), knit, sc); ring.rotation.x = Math.PI / 2 - 0.15; ring.position.set(0, 0.425, 0.0);
+      const tail = mesh(new THREE.BoxGeometry(0.07, 0.24, 0.025), knit, sc); tail.position.set(0.045, 0.31, 0.085); tail.rotation.set(0.15, 0, 0.12); this.scarfTail = tail;
+      for (const y of [0.22, 0.27, 0.32]) { const st = mesh(new THREE.BoxGeometry(0.072, 0.012, 0.027), std('#f6f2ea', 0.95), tail); st.position.set(0, y - 0.31, 0); } }
+    this.outfit = 'ride'; this.sph = 0; this.swph = 0;
     this.lean = 0.1; this.rise = 0; this.time = 0;
     this._v = new THREE.Vector3(); this._w = new THREE.Vector3(); this._h = new THREE.Vector3(); this._f = new THREE.Vector3(); this._d = new THREE.Vector3(); this._p = new THREE.Vector3(); this._k = new THREE.Vector3(); this._fe = new THREE.Vector3(); this._u = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._e = new THREE.Euler();
     this.feetBody = [new THREE.Vector3(), new THREE.Vector3()];
@@ -125,6 +139,20 @@ export class Rider {
     this.horse = horse; horse.body.add(this.root); this.root.position.copy(SEAT); this.root.rotation.set(0, 0, 0); this.setHelmet(true);
   }
   detach(parent) { parent.add(this.root); this.root.position.set(0, 0, 0); this.root.rotation.set(0, 0, 0); }
+  // öltözet: 'ride' (lovaglóruha), 'skate' (sál, korcsolya, sisak nélkül), 'swim' (fürdőruha, mezítláb)
+  setOutfit(k) {
+    if (k === this.outfit) return;
+    const M = this.m;
+    if (!this._orig) this._orig = { jacket: M.jacket.color.clone(), breeches: M.breeches.color.clone(), boots: M.boots.color.clone(), glove: M.glove.color.clone(), cc: M.boots.clearcoat };
+    const O = this._orig;
+    if (this.outfit === 'swim') { M.jacket.color.copy(O.jacket); M.breeches.color.copy(O.breeches); M.boots.color.copy(O.boots); M.glove.color.copy(O.glove); M.boots.clearcoat = O.cc; }
+    else O.jacket.copy(M.jacket.color);
+    this.outfit = k;
+    for (const sk of this.skates) sk.visible = k === 'skate';
+    this.scarf.visible = k === 'skate';
+    if (k === 'swim') { M.jacket.color.set('#19a7b8'); M.breeches.color.copy(M.skin.color); M.boots.color.copy(M.skin.color); M.glove.color.copy(M.skin.color); M.boots.clearcoat = 0; }
+    this.setHelmet(k === 'ride');
+  }
   setHelmet(on) { this.helmetG.visible = on; this.hairTop.visible = !on; this.hairFringe.visible = !on; }
 
   // kétcsontos láb IK a gyökér koordinátáiban: H csípő, F boka, pole a térd iránya
@@ -193,6 +221,51 @@ export class Rider {
       });
       if (drive) { this.torso.rotation.x = 0.02; this.head.rotation.x = -0.05; }
       this.pony.rotation.x = bath ? 1.2 : 0.2;
+    } else if (pose === 'skate') {
+      // korcsolyázás: előredőlés, behajlított térd, felváltva oldalra-hátra rúgó lábak, lengő karok
+      const push = st.push ? 1 : 0;
+      this.sph = (this.sph + dt * (push ? 0.85 + v * 0.06 : 0)) % 1;
+      const u = this.sph, side = u < 0.5 ? 1 : -1, w = Math.sin(Math.PI * ((u % 0.5) / 0.5)) * push;
+      const crouch = 0.08 + 0.04 * push;
+      this.pelvis.position.set(side * 0.03 * w, -crouch, 0); this.pelvis.rotation.z = side * 0.06 * w;
+      this.torso.rotation.x = 0.32 + 0.12 * Math.min(1, v / 5); this.torso.rotation.z = -side * 0.05 * w;
+      this.head.rotation.x = -this.torso.rotation.x * 0.8;
+      this.legs.forEach((L) => {
+        const pushing = L.s === side ? w : 0;
+        const H = this._h.set(L.s * 0.11, hipY, 0);
+        const F = this._f.set(L.s * (0.12 + 0.24 * pushing), hipY - 0.835 + crouch + 0.05 * pushing, -0.3 * pushing + 0.04);
+        this.legTo(L, H, F, this._v.set(L.s * 0.1, 0, 1), -0.15);
+      });
+      this.arms.forEach((A) => {
+        const sw = A.s === side ? w : -w * 0.6;
+        A.plane.rotation.set(0, 0, A.s * (0.35 + 0.25 * (1 - push)));
+        A.up.rotation.set(-0.5 * sw + 0.15, 0, 0); A.fo.rotation.set(-0.35, 0, 0);
+      });
+      this.pony.rotation.x = 0.6 + v * 0.05;
+      if (this.scarfTail) this.scarfTail.rotation.x = 0.15 + Math.min(1.1, v * 0.22) + Math.sin(this.time * 7) * 0.08;
+    } else if (pose === 'swim') {
+      // mellúszás: a test vízszintesen (a gyökér döntését a játék adja), a fej a víz fölött
+      const k = Math.min(1, v / 1.2);
+      this.swph = (this.swph + dt * (0.35 + k * 0.55)) % 1;
+      const u = this.swph;
+      this.pelvis.position.set(0, 0, 0);
+      this.torso.rotation.x = 0; this.head.rotation.x = -0.9 * (0.4 + 0.6 * k) - 0.2;
+      // karok: húzás oldalra-hátra (u<0.45), majd előrenyújtás
+      const pull = u < 0.45 ? u / 0.45 : 0, rec = u >= 0.45 ? (u - 0.45) / 0.55 : 0;
+      this.arms.forEach((A) => {
+        let upx, pz, fo;
+        if (u < 0.45) { upx = lerp(-2.85, -1.55, smoothstep(0, 1, pull)); pz = A.s * 0.95 * Math.sin(Math.PI * pull); fo = -0.4 - 0.8 * Math.sin(Math.PI * pull); }
+        else { upx = lerp(-1.55, -2.85, smoothstep(0, 1, rec)); pz = A.s * 0.12; fo = -1.2 * (1 - smoothstep(0.3, 1, rec)) - 0.05; }
+        A.plane.rotation.set(0, 0, pz * k + A.s * 0.35 * (1 - k)); A.up.rotation.set(lerp(-0.9, upx, k), 0, 0); A.fo.rotation.set(lerp(-0.6, fo, k), 0, 0);
+      });
+      // lábak: békatempó (behúzás, majd terpesz és zárás)
+      const kick = u >= 0.45 ? Math.sin(Math.PI * Math.min(1, (u - 0.45) / 0.35)) : 0, spread = u >= 0.62 ? Math.sin(Math.PI * Math.min(1, (u - 0.62) / 0.38)) : 0;
+      this.legs.forEach((L) => {
+        const H = this._h.set(L.s * 0.11, hipY, 0);
+        const F = this._f.set(L.s * (0.12 + 0.22 * spread * k), hipY - 0.82 + 0.38 * kick * k, -0.22 * kick * k + 0.02);
+        this.legTo(L, H, F, this._v.set(L.s * 0.3, 0, -1), 0);
+      });
+      this.pony.rotation.x = 1.2;
     } else if (pose === 'lie') {
       this.pelvis.position.set(0, 0, 0); this.head.rotation.x = 0.12;
       this.legs.forEach((L) => { const H = this._h.set(L.s * 0.11, hipY, 0); const F = this._f.set(L.s * 0.13, hipY - 0.82, 0.02); this.legTo(L, H, F, this._v.set(0, 0, 1), -1.1); });

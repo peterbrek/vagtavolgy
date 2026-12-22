@@ -91,7 +91,8 @@ export class Sound {
   pole() { this.tone({ f: 420, f2: 300, dur: 0.12, vol: 0.2, type: 'triangle' }); this.tone({ f: 380, f2: 260, dur: 0.15, vol: 0.18, type: 'triangle', at: 0.18 }); }
   brush() { this.burst({ f: 3500, q: 0.7, dur: 0.12, vol: 0.06 }); }
   munch() { for (let i = 0; i < 3; i++) this.burst({ f: 2000, q: 1, dur: 0.05, vol: 0.12, at: i * 0.16 }); }
-  splash() { this.burst({ f: 1200, q: 0.5, dur: 0.35, vol: 0.2 }); }
+  splash(v = 1) { this.burst({ f: 1200, q: 0.5, dur: 0.35, vol: 0.2 * v }); this.burst({ f: 500, q: 0.6, type: 'lowpass', dur: 0.25, vol: 0.12 * v, at: 0.03 }); }
+  skate(v = 1) { this.burst({ f: 5200, q: 1.8, dur: 0.22, vol: 0.05 * v }); this.burst({ f: 2600, q: 3, dur: 0.14, vol: 0.03 * v, at: 0.02 }); }
   // motor: fűrészfog + négyszög alhang, aluláteresztő szűrővel; a fordulat a sebességgel nő
   engine(level, speed = 0, thr = 0) {
     if (!this.ctx) return;
