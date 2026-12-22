@@ -3,24 +3,37 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry32 } from './noise.js';
 
 // Mesés díszítőelemek: cserépsoros tető, füst, zászlófüzér, futórózsa, virágláda, szélkakas.
-// Minden anyag lapos árnyalású; a tetőanyagok (évszak: hó) a ROOF_MATS listába kerülnek.
+// A tetőanyagok (évszak: hó) a ROOF_MATS listába kerülnek; a cserepeken finom zsindely-textúra.
 
 export const ROOF_MATS = [];
 const CACHE = new Map();
 // egyszínű anyagok megosztva (kevesebb rajzhívás az összevonás után)
-const L = (c, o = null) => { if (!o) { let m = CACHE.get(c); if (!m) { CACHE.set(c, m = new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.userData.deco = true; } return m; } return new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o }); };
+const L = (c, o = null) => { if (!o) { let m = CACHE.get(c); if (!m) { CACHE.set(c, m = new THREE.MeshLambertMaterial({ color: c, flatShading: false })); m.userData.deco = true; } return m; } return new THREE.MeshLambertMaterial({ color: c, flatShading: false, ...o }); };
 export const lam = L;
 // a díszek egyszínű anyagai csúcsszínként egyetlen hálóba olvaszthatók
-export const DECO_VC = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+export const DECO_VC = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
 
+let SHINGLE = null;
+function shingleTex() {
+  if (SHINGLE) return SHINGLE;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'), r = mulberry32(17);
+  x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, 128, 64);
+  for (let row = 0; row < 2; row++) for (let k = -1; k < 9; k++) {
+    const o = row * 8, w = 16, v = 200 + r() * 55; x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(k * w + o + 1, row * 32 + 1, w - 2, 30);
+    const g = x.createLinearGradient(0, row * 32, 0, row * 32 + 32); g.addColorStop(0, 'rgba(255,255,255,0.12)'); g.addColorStop(0.85, 'rgba(0,0,0,0.0)'); g.addColorStop(1, 'rgba(0,0,0,0.35)'); x.fillStyle = g; x.fillRect(k * w + o + 1, row * 32 + 1, w - 2, 30);
+  }
+  SHINGLE = new THREE.CanvasTexture(c); SHINGLE.colorSpace = THREE.SRGBColorSpace; SHINGLE.wrapS = SHINGLE.wrapT = THREE.RepeatWrapping; SHINGLE.anisotropy = 4;
+  return SHINGLE;
+}
 export function roofMats(hexes) {
-  const ms = hexes.map((h) => new THREE.MeshLambertMaterial({ color: h, flatShading: true })); ROOF_MATS.push(...ms); return ms;
+  const ms = hexes.map((h) => new THREE.MeshLambertMaterial({ color: h, flatShading: false })); ROOF_MATS.push(...ms); return ms;
 }
 
 // Cserépsorok egy nyeregtetőn. A gerinc az x tengely mentén fut, a lejtők ±z felé.
 // y0: az eresz magassága, half: vízszintes távolság a gerinctől az ereszig, rise: a tető magassága.
 export function roofRows(parent, { cx = 0, cz = 0, width, half, rise, y0, rows = 6, mats, ridgeMat, sides = [-1, 1] }) {
   const len = Math.hypot(half, rise), ang = Math.atan2(rise, half), rl = len / rows;
+  for (const m of mats) if (!m.map) { m.map = shingleTex().clone(); m.map.repeat.set(width / 1.8, 1); m.map.needsUpdate = true; m.needsUpdate = true; }
   for (const s of sides) {
     for (let k = 0; k < rows; k++) {
       const t = (k + 0.5) / rows;
@@ -32,17 +45,17 @@ export function roofRows(parent, { cx = 0, cz = 0, width, half, rise, y0, rows =
     }
   }
   if (ridgeMat) {
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, width + 0.1, 5), ridgeMat);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, width + 0.1, 10), ridgeMat);
     r.rotation.z = Math.PI / 2; r.position.set(cx, y0 + rise + 0.1, cz); r.castShadow = true; parent.add(r);
   }
 }
 
 // Kéményfüst: felszálló, növő, majd zsugorodó pamacsok (egy rajzhívás)
-const SMOKE_MAT = new THREE.MeshLambertMaterial({ color: '#f2f2ee', flatShading: true, transparent: true, opacity: 0.62, depthWrite: false });
+const SMOKE_MAT = new THREE.MeshLambertMaterial({ color: '#f2f2ee', flatShading: false, transparent: true, opacity: 0.62, depthWrite: false });
 export class Smoke {
   constructor(parent, x, y, z, n = 6) {
     this.n = n; this.base = new THREE.Vector3(x, y, z);
-    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.28, 0), SMOKE_MAT, n);
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.28, 2), SMOKE_MAT, n);
     this.mesh.userData.dynamic = true; this.mesh.castShadow = false; this.mesh.frustumCulled = false; parent.add(this.mesh);
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
   }
@@ -81,7 +94,7 @@ export function bunting(parent, pts, { sag = 0.45, step = 0.55, size = 0.34, see
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
   const flags = new THREE.Mesh(g, L('#ffffff', { vertexColors: true, side: THREE.DoubleSide })); flags.castShadow = true; parent.add(flags);
-  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(linePts), linePts.length * 2, 0.012, 3, false), L('#f4efe6')); parent.add(line);
+  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(linePts), linePts.length * 2, 0.012, 5, false), L('#f4efe6')); parent.add(line);
   return flags;
 }
 
@@ -90,10 +103,10 @@ export function climbingRose(parent, x, y0, z, { h = 2.2, nx = 0, nz = 1, seed =
   const r = mulberry32(seed), leafM = L('#4f9a3f'), fl = [L('#f27aaa'), L('#e8453c')];
   for (let k = 0; k < 6; k++) {
     const yy = y0 + 0.2 + (k / 5) * h, side = (r() - 0.5) * 0.5;
-    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22 + r() * 0.12, 0), leafM);
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22 + r() * 0.12, 2), leafM);
     b.position.set(x + side * Math.abs(nz) + nx * 0.12, yy, z + side * Math.abs(nx) + nz * 0.12); b.scale.set(1, 1.2, 0.7 + Math.abs(nx) * 0.3); b.rotation.set(r(), r() * 3, r()); b.castShadow = true; parent.add(b);
     for (let q = 0; q < 3; q++) {
-      const f = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), fl[(k + q) % 2]);
+      const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.065, 1), fl[(k + q) % 2]);
       f.position.set(b.position.x + (r() - 0.5) * 0.35 * Math.abs(nz) + nx * 0.28, yy + (r() - 0.5) * 0.3, b.position.z + (r() - 0.5) * 0.35 * Math.abs(nx) + nz * 0.28); parent.add(f);
     }
   }
@@ -102,10 +115,10 @@ export function climbingRose(parent, x, y0, z, { h = 2.2, nx = 0, nz = 1, seed =
 // virágcserép
 export function flowerPot(parent, x, y, z, s = 1, seed = 7) {
   const r = mulberry32(seed);
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.32 * s, 7), L('#c8693f')); pot.position.set(x, y + 0.16 * s, z); pot.castShadow = true; parent.add(pot);
-  const g = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 * s, 0), L('#4f9a3f')); g.position.set(x, y + 0.42 * s, z); g.scale.y = 0.8; parent.add(g);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.32 * s, 14), L('#c8693f')); pot.position.set(x, y + 0.16 * s, z); pot.castShadow = true; parent.add(pot);
+  const g = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 * s, 2), L('#4f9a3f')); g.position.set(x, y + 0.42 * s, z); g.scale.y = 0.8; parent.add(g);
   const cs = [L('#f2c33a'), L('#f27aaa'), L('#ffffff'), L('#e8453c')];
-  for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.OctahedronGeometry(0.07 * s, 0), cs[Math.floor(r() * 4)]); const a = k / 5 * 6.28; f.position.set(x + Math.cos(a) * 0.17 * s, y + (0.5 + r() * 0.1) * s, z + Math.sin(a) * 0.17 * s); parent.add(f); }
+  for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07 * s, 1), cs[Math.floor(r() * 4)]); const a = k / 5 * 6.28; f.position.set(x + Math.cos(a) * 0.17 * s, y + (0.5 + r() * 0.1) * s, z + Math.sin(a) * 0.17 * s); parent.add(f); }
 }
 
 // szélkakas lófigurával
@@ -129,7 +142,7 @@ export function weatherVane(parent, x, y, z, mat) {
 export function stoneRow(parent, pts, { y = 0.12, r0 = 0.13, mats = null, seed = 9 } = {}) {
   const r = mulberry32(seed), ms = mats || [L('#a09a90'), L('#8c867d'), L('#b3ada2')];
   for (const [x, z] of pts) {
-    const s = new THREE.Mesh(new THREE.DodecahedronGeometry(r0 * (0.8 + r() * 0.5), 0), ms[Math.floor(r() * ms.length)]);
+    const s = new THREE.Mesh(new THREE.DodecahedronGeometry(r0 * (0.8 + r() * 0.5), 1), ms[Math.floor(r() * ms.length)]);
     s.position.set(x, y + (r() - 0.5) * 0.05, z); s.scale.set(1.2, 0.8, 1); s.rotation.set(r(), r() * 3, r()); s.castShadow = true; parent.add(s);
   }
 }

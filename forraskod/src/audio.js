@@ -119,5 +119,7 @@ export class Sound {
   }
   door() { this.burst({ f: 220, q: 0.8, type: 'lowpass', dur: 0.16, vol: 0.45 }); this.tone({ f: 95, f2: 50, dur: 0.12, vol: 0.25 }); }
   ramp() { this.tone({ f: 130, f2: 60, dur: 0.28, vol: 0.28 }); this.burst({ f: 420, q: 0.8, dur: 0.2, vol: 0.28, at: 0.04 }); }
+  // csengettyű (ajándék felvételekor)
+  bells() { [1318, 1568, 1976, 2637].forEach((f, i) => this.tone({ f, dur: 0.5, vol: 0.08, at: i * 0.07 })); this.tone({ f: 3951, dur: 0.6, vol: 0.03, at: 0.3 }); }
   bird() { const b = 2400 + Math.random() * 1500; for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.tone({ f: b, f2: b * 1.35, dur: 0.07, vol: 0.035, at: i * 0.12 }); }
 }

@@ -67,10 +67,10 @@ export class Rig {
     this.x = PARK.x; this.z = PARK.z; this.yaw = PARK.yaw; this.v = 0; this.steer = 0;
     this.ax = 0; this.az = 0; this.ty = 0; this.lastOv = 0; this.spin = 0; this.tspin = 0; this.rampA = 0; this.rampT = 0;
     this.pitch = 0; this.roll = 0; this.tpitch = 0; this.troll = 0; this.snap = true;
-    this.VC = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.72, metalness: 0 });
-    this.glass = new THREE.MeshStandardMaterial({ color: '#d8f0f6', transparent: true, opacity: 0.28, roughness: 0.2, depthWrite: false, flatShading: true });
-    this.head = new THREE.MeshStandardMaterial({ color: '#fff8e2', emissive: '#ffefbf', emissiveIntensity: 0.35, flatShading: true });
-    this.tail = new THREE.MeshStandardMaterial({ color: '#e0453a', emissive: '#c01e14', emissiveIntensity: 0.35, flatShading: true });
+    this.VC = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.72, metalness: 0 });
+    this.glass = new THREE.MeshStandardMaterial({ color: '#d8f0f6', transparent: true, opacity: 0.28, roughness: 0.2, depthWrite: false, flatShading: false });
+    this.head = new THREE.MeshStandardMaterial({ color: '#fff8e2', emissive: '#ffefbf', emissiveIntensity: 0.35, flatShading: false });
+    this.tail = new THREE.MeshStandardMaterial({ color: '#e0453a', emissive: '#c01e14', emissiveIntensity: 0.35, flatShading: false });
     this.buildTruck(); this.buildTrailer();
     scene.add(this.truck); scene.add(this.trailer);
     // ütközők (a világ dobozai közé, menet közben frissülnek)

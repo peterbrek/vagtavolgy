@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { World, TIE, STABLE, HOUSE, ARENA, WATER, HOME, SUN_DIR, HALF, SIZE, LAKE, REG, WORLD_VERSION, inRect } from './world.js';
 import { House } from './house.js';
-import { Env, SEASONS, TOD_PRESETS } from './env.js';
+import { Env, SEASONS, TOD_PRESETS, presetHour } from './env.js';
 import { Fauna } from './fauna.js';
 import { buildProps } from './props.js';
 import { Grass } from './grass.js';
@@ -9,7 +9,6 @@ import { Horse, COATS, SADDLES, PALETTE } from './horse.js';
 import { Rider, HAIR } from './rider.js';
 import { Sound } from './audio.js';
 import { DynTube, canvasTexture } from './geom.js';
-import { lowpolyfy } from './lowpoly.js';
 import { Rig, RIG, PARK } from './vehicle.js';
 import { Post } from './post.js';
 import { clamp, lerp, smoothstep, damp, dampAngle, wrapAngle } from './noise.js';
@@ -22,6 +21,7 @@ const TAU = Math.PI * 2;
 const ICON = {
   coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f2c33a" stroke="#c98a12" stroke-width="2"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#c98a12" stroke-width="1.6" opacity=".7"/></svg>',
   shoe: '<svg viewBox="0 0 24 24"><path d="M6 20C3 14 3 7 8 4c2.5-1.4 5.5-1.4 8 0 5 3 5 10 2 16" fill="none" stroke="#e0a417" stroke-width="3.8" stroke-linecap="round"/><g fill="#7a5200"><circle cx="6.2" cy="13" r=".95"/><circle cx="7.6" cy="8" r=".95"/><circle cx="17.8" cy="13" r=".95"/><circle cx="16.4" cy="8" r=".95"/></g></svg>',
+  gift: '<svg viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="12" rx="1.5" fill="#d0302a"/><rect x="2.5" y="6.5" width="19" height="4" rx="1.2" fill="#e0453c"/><rect x="10.6" y="6.5" width="2.8" height="14.5" fill="#f2c33a"/><path d="M12 6.5c-1.6-3.8-6-3.6-5 -.6.6 1.6 3.4.6 5 .6zm0 0c1.6-3.8 6-3.6 5-.6-.6 1.6-3.4.6-5 .6z" fill="#f2c33a"/></svg>',
   hoof: '<svg viewBox="0 0 24 24"><path d="M6 20C3 14 3 7 8 4c2.5-1.4 5.5-1.4 8 0 5 3 5 10 2 16" fill="none" stroke="#8b8f96" stroke-width="3.8" stroke-linecap="round"/><path d="M15 3l5-2" stroke="#6b4a2e" stroke-width="2.4" stroke-linecap="round"/></svg>',
   brush: '<svg viewBox="0 0 48 48"><rect x="7" y="13" width="34" height="15" rx="7" fill="#8a5a33"/><g stroke="#3b2a1d" stroke-width="2.6" stroke-linecap="round"><path d="M12 29v8M17 29v9M22 29v9M27 29v9M32 29v9M37 29v8"/></g><rect x="12" y="9" width="24" height="6" rx="3" fill="#b07a4a"/></svg>',
 };
@@ -40,7 +40,7 @@ const DEFAULT = () => ({
   rider: { jacket: '#1f2f5c', helmet: '#1d1d22', hair: 'barna' },
   coins: 15, shoes: [], best: {}, cleanJumps: 0, sound: true, quality: isTouch ? 'normal' : 'szep',
   inv: { alma: 0, repa: 0 }, flowers: [], found: [], friends: [], worldV: WORLD_VERSION,
-  tod: 10, todAuto: false, season: 'nyar', day: 1, fridgeDay: 0, truck: null,
+  tod: 10, todAuto: false, season: seasonOfDate(), day: 1, fridgeDay: 0, truck: null, gifts: [],
   tut: { fed: false, water: false, brush: false, tack: false, done: false, ride: false, drive: false },
 });
 // S.name, S.tack, S.stats ... mindig az éppen választott lóra mutat
@@ -50,6 +50,8 @@ function linkCur(S) {
   return S;
 }
 let S = null;
+// alapból a naptár szerinti évszak: dec–feb tél, márc–máj tavasz, jún–aug nyár, szept–nov ősz
+function seasonOfDate(d = new Date()) { const m = d.getMonth(); return m === 11 || m <= 1 ? 'tel' : m <= 4 ? 'tavasz' : m <= 7 ? 'nyar' : 'osz'; }
 function load() { try { const s = localStorage.getItem(KEY); if (!s) return null; const d = DEFAULT(), o = JSON.parse(s);
   if (!o.horses) o.horses = [newHorseData(o.name || 'Csillag', o.coat || 'pej', { blaze: o.blaze !== false, socks: !!o.socks, tack: o.tack || TACK0(), stats: o.stats || STATS0() })];
   for (const k of HORSE_KEYS) delete o[k];
@@ -61,6 +63,7 @@ function load() { try { const s = localStorage.getItem(KEY); if (!s) return null
     if (h.loc !== 'out') h.loc = 'stall';
   }
   r.cur = clamp(r.cur | 0, 0, r.horses.length - 1);
+  r.season = seasonOfDate(); if (!Array.isArray(r.gifts)) r.gifts = [];
   if (r.best && r.best.faults !== undefined) r.best = { dij: r.best }; if (!r.best) r.best = {};
   if (r.worldV !== WORLD_VERSION) { r.shoes = []; r.flowers = []; r.found = []; r.worldV = WORLD_VERSION; r.newWorld = true; }
   return linkCur(r); } catch (e) { console.error(e); return null; } }
@@ -157,7 +160,8 @@ function init() {
   world.paddock = props.paddock;
   fauna = new Fauna(scene, world, sound);
   env = new Env({ renderer, scene, world, sun, hemi, props, house, grass, fauna });
-  if (S) env.setSeason(S.season);
+  for (const m of props.xmasSnow) env.seasonize(m, 'snow');
+  applySeason(S ? S.season : seasonOfDate());
   // részecske-textúrák
   const dot = canvasTexture(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   const heart = canvasTexture(64, 64, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(32, 54); c.bezierCurveTo(4, 34, 8, 8, 32, 20); c.bezierCurveTo(56, 8, 60, 34, 32, 54); c.fill(); });
@@ -168,7 +172,6 @@ function init() {
   // következő akadály nyíl
   arrow = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 16), new THREE.MeshStandardMaterial({ color: '#ff8a2a', emissive: '#c24a00', emissiveIntensity: 0.6 }));
   arrow.rotation.x = Math.PI; arrow.visible = false; scene.add(arrow);
-  lowpolyfy(scene); // low-poly stílus: lapos árnyalás, egyszínű felületek
   mapCanvas = world.renderMap(400);
   applyQuality(q);
   if (S) applyLook(); else { horse.setCoat('pej', { blaze: true }); horse.setTack(TACK0()); rider.setLook(DEFAULT().rider); }
@@ -208,6 +211,7 @@ function onResize() {
 
 function applyLook() {
   props.horseshoes.items.forEach((it) => (it.taken = S.shoes.includes(it.id)));
+  props.gifts.items.forEach((it) => (it.taken = S.gifts.includes(it.id)));
   props.flowers.forEach((f) => (f.taken = S.flowers.includes(f.id)));
   { const T = S.truck; if (T && isFinite(T.x) && isFinite(T.z)) rig.place(T.x, T.z, T.yaw || 0, T.ty ?? T.yaw ?? 0); else rig.place(PARK.x, PARK.z, PARK.yaw); }
   syncHerd();
@@ -853,15 +857,16 @@ function nearestOwn(x, z, maxD = 2.8) {
 }
 
 function pickups(dt) {
-  // aranypatkók
-  for (const it of props.horseshoes.items) {
+  // aranypatkók (télen helyettük ajándékok)
+  const X = xmasOn(), C = X ? props.gifts : props.horseshoes, got = X ? S.gifts : S.shoes;
+  for (const it of C.items) {
     if (it.taken) continue;
     if (Math.abs(it.x - R.x) < 2.3 && Math.abs(it.z - R.z) < 2.3 && Math.hypot(it.x - R.x, it.z - R.z) < 2.3) {
-      it.taken = true; S.shoes.push(it.id); addCoins(5); sound.coin();
-      for (let i = 0; i < 18; i++) parts.star.emit(tmpV.set(it.x, it.y, it.z), (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 1, 0.25, new THREE.Color('#ffd54a'), -2, 0);
-      const n = S.shoes.length, tot = props.horseshoes.items.length;
-      if (n === tot) { addCoins(50); toast(`Mind a ${tot} aranypatkó megvan! +50 érme 🏆`, 'gold'); sound.success(); }
-      else toast(`Aranypatkó! +5 érme (${n}/${tot})`, 'gold');
+      it.taken = true; got.push(it.id); addCoins(5); if (X) sound.bells(); else sound.coin();
+      for (let i = 0; i < 18; i++) parts.star.emit(tmpV.set(it.x, it.y, it.z), (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 1, 0.25, new THREE.Color(X ? (i % 2 ? '#ff6a5a' : '#ffe27a') : '#ffd54a'), -2, 0);
+      const n = got.length, tot = C.items.length;
+      if (n === tot) { addCoins(50); toast(X ? `Mind a ${tot} ajándék megvan! +50 érme 🎄` : `Mind a ${tot} aranypatkó megvan! +50 érme 🏆`, 'gold'); sound.success(); }
+      else toast(X ? `Ajándék! +5 érme (${n}/${tot}) 🎁` : `Aranypatkó! +5 érme (${n}/${tot})`, 'gold');
       save();
     }
   }
@@ -1076,7 +1081,16 @@ function sleep() {
 }
 function fadeFlash(dur = 0.8) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = '1'; requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = `opacity ${dur}s`; f.style.opacity = '0'; })); }
 function setTod(h, auto) { S.tod = ((h % 24) + 24) % 24; if (auto !== undefined) S.todAuto = auto; }
-function setSeason(k) { S.season = k; env.setSeason(k); grass.last.set(1e9, 1e9); save(); }
+function setSeason(k) { S.season = k; applySeason(k); grass.last.set(1e9, 1e9); save(); }
+// télen karácsony: díszek, fenyőfa, harisnyák, tűz a kandallóban, patkók helyett ajándékok
+function applySeason(k) {
+  env.setSeason(k);
+  const x = k === 'tel';
+  props.setXmas(x); house.setXmas(x, x || k === 'osz');
+  document.querySelectorAll('.ico-shoe').forEach((e) => (e.innerHTML = x ? ICON.gift : ICON.shoe));
+  hudT = 0;
+}
+const xmasOn = () => !!S && S.season === 'tel';
 
 const ACTIONS = [
   { id: 'brush', ico: ICON.brush, name: 'Csutakolás', sub: 'húzd a lovon' },
@@ -1255,7 +1269,7 @@ function setupUI() {
     const a = b.dataset.m;
     if (a === 'stable') { closeModal(); enterCare(); }
     if (a === 'home') { closeModal(); if (R.mode === 'ride') dismount(); leaveHouse(); const p = house.toWorld(house.doorOut.x, house.doorOut.z + 1.2); goFoot(p.x, p.z, Math.PI); cam.yaw = Math.PI; }
-    if (a === 'tod') { const i = (TOD_PRESETS.findIndex((t) => t.k === todKey()) + 1) % TOD_PRESETS.length, t = TOD_PRESETS[i]; if (t.auto) S.todAuto = true; else setTod(t.h, false); save(); openMenu(); }
+    if (a === 'tod') { const i = (TOD_PRESETS.findIndex((t) => t.k === todKey()) + 1) % TOD_PRESETS.length, t = TOD_PRESETS[i]; if (t.auto) S.todAuto = true; else setTod(presetHour(t.k, S.season), false); save(); openMenu(); }
     if (a === 'season') { const ks = Object.keys(SEASONS); setSeason(ks[(ks.indexOf(S.season) + 1) % ks.length]); openMenu(); }
     if (a === 'arena' || a === 'terep') { closeModal(); if (R.mode !== 'ride') { if (!S.tack.saddle || !S.tack.bridle) { toast('Előbb nyergeld fel a lovat!'); return; } mount(); } const g = props.courses[a === 'arena' ? 0 : 1].start; placeHorse(g.x - g.f.x * 6, g.z - g.f.y * 6, g.yaw); cam.yaw = R.yaw; toast('Lovagolj át a zöld START kapun!'); }
     if (a === 'truck') { closeModal(); if (R.mode !== 'drive') { R.trl = null; rig.place(PARK.x, PARK.z, PARK.yaw); save(); toast('A kocsi és a lószállító újra az istálló mellett áll. 🚙', 'good'); } }
@@ -1287,7 +1301,7 @@ function openMenu() {
     <button class="big ghost" data-m="title">🚪 Címlap</button>
     ${props.courses.map((c) => S.best[c.key] ? `<p style="text-align:center;margin:8px 0 0">🏆 ${c.name}: ${S.best[c.key].faults} hibapont, ${S.best[c.key].time.toFixed(1)} mp</p>` : '').join('')}`);
 }
-function todKey() { if (S.todAuto) return 'auto'; let best = TOD_PRESETS[0], bd = 99; for (const t of TOD_PRESETS) if (!t.auto) { const dd = Math.abs(((S.tod - t.h + 36) % 24) - 12); if (dd < bd) { bd = dd; best = t; } } return best.k; }
+function todKey() { if (S.todAuto) return 'auto'; let best = TOD_PRESETS[0], bd = 99; for (const t of TOD_PRESETS) if (!t.auto) { const dd = Math.abs(((S.tod - presetHour(t.k, S.season) + 36) % 24) - 12); if (dd < bd) { bd = dd; best = t; } } return best.k; }
 function helpModal() {
   modal(`<h2>Súgó</h2><ul>
     <li><b>Mozgás:</b> jobb oldalon húzd az ujjad. Kicsit = lépés, félig = ügetés, teljesen = vágta. A <b>Galopp</b> gombot tartsd nyomva a leggyorsabb tempóhoz.</li>
@@ -1319,11 +1333,11 @@ function showTitle() {
   cam.yaw = TITLE_SPOT.yaw + 2.4; cam.pitch = 0.1; cam.zoom = 1;
   const box = $('titleBox');
   const has = !!S;
-  box.innerHTML = `<div class="logo">Vágtavölgy</div><p>Lovas kaland a saját lovaddal</p>${justUpdated ? '<p style="color:#2e8a4e">✨ Frissítve a legújabb változatra!</p>' : ''}
+  box.innerHTML = `<div class="logo">Vágtavölgy</div><p>Lovas kaland a saját lovaddal</p>${seasonOfDate() === 'tel' ? '<p style="color:#c8261f;font-weight:700">🎄 Boldog karácsonyt! Gyűjtsd össze az ajándékokat! 🎁</p>' : ''}${justUpdated ? '<p style="color:#2e8a4e">✨ Frissítve a legújabb változatra!</p>' : ''}
     ${has ? `<button class="big" id="tContinue">Folytatás – ${S.horses.map((d) => esc(d.name)).join(', ')}</button><button class="big ghost" id="tNew">Új játék</button>` : newHorseForm()}`;
   $('title').classList.remove('hide');
   if (has) {
-    $('tContinue').onclick = () => { sound.init(); sound.setOn(S.sound); applyLook(); env.setSeason(S.season); enterCare(); };
+    $('tContinue').onclick = () => { sound.init(); sound.setOn(S.sound); applyLook(); applySeason(S.season); enterCare(); };
     $('tNew').onclick = () => { box.innerHTML = `<div class="logo">Vágtavölgy</div><p style="color:#b5452e">Az új játék törli a mostani mentést (${S.horses.length} ló, ${S.coins} érme).</p>${newHorseForm()}<button class="big ghost" id="tBack">Vissza</button>`; bindNew(); $('tBack').onclick = showTitle; };
   } else bindNew();
 }
@@ -1340,8 +1354,8 @@ function bindNew() {
 }
 function startNew(name, coat) {
   S = linkCur(DEFAULT()); S.horses[0].name = name; S.horses[0].coat = coat; R.energy = 100;
-  props.horseshoes.items.forEach((it) => (it.taken = false));
-  syncHerd(); horse = herd[0].h; env.setSeason(S.season);
+  props.horseshoes.items.forEach((it) => (it.taken = false)); props.gifts.items.forEach((it) => (it.taken = false));
+  syncHerd(); horse = herd[0].h; applySeason(S.season);
   applyLook(); save(); enterCare();
 }
 
@@ -1350,7 +1364,7 @@ function openBigMap() {
   ctx.drawImage(mapCanvas, 0, 0, W, W);
   const k = W / SIZE, toS = (x, z) => [(x + HALF) * k, (z + HALF) * k];
   ctx.strokeStyle = 'rgba(120,85,50,.0)';
-  for (const it of props.horseshoes.items) if (!it.taken) { const [x, y] = toS(it.x, it.z); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#7a5200'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill(); ctx.stroke(); }
+  for (const it of (xmasOn() ? props.gifts : props.horseshoes).items) if (!it.taken) { const [x, y] = toS(it.x, it.z); ctx.fillStyle = xmasOn() ? '#e0453c' : '#ffd23a'; ctx.strokeStyle = xmasOn() ? '#fff2c0' : '#7a5200'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill(); ctx.stroke(); }
   const label = (txt, x, z) => { const [sx, sy] = toS(x, z); ctx.font = 'bold 27px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(txt, sx, sy); ctx.fillStyle = '#2a2733'; ctx.fillText(txt, sx, sy); };
   label('🏠 Istálló', STABLE.x, STABLE.z - 10); label('🏁 Aréna', ARENA.x, ARENA.z - ARENA.hd - 6); label('Tó', LAKE.x, LAKE.z);
   for (const L of props.landmarks) if (!['to'].includes(L.key)) label((S.found.includes(L.key) ? '' : '❔ ') + L.name, L.x, L.z + (L.key === 'vizeses' ? 14 : L.key === 'vadlovak' ? -38 : 0));
@@ -1371,7 +1385,7 @@ function drawMini() {
   ctx.drawImage(mapCanvas, (R.x + HALF) * sc - view / 2 * sc, (R.z + HALF) * sc - view / 2 * sc, view * sc, view * sc, 0, 0, W, W);
   const toS = (x, z) => [W / 2 + (x - R.x) * k, W / 2 + (z - R.z) * k];
   const edge = (x, z, col, r) => { let [sx, sy] = toS(x, z); const dx = sx - W / 2, dy = sy - W / 2, d = Math.hypot(dx, dy); if (d > W / 2 - 10) { sx = W / 2 + dx / d * (W / 2 - 10); sy = W / 2 + dy / d * (W / 2 - 10); } ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); };
-  for (const it of props.horseshoes.items) if (!it.taken && Math.abs(it.x - R.x) < view * 0.6 && Math.abs(it.z - R.z) < view * 0.6) { const [x, y] = toS(it.x, it.z); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#7a5200'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill(); ctx.stroke(); }
+  for (const it of (xmasOn() ? props.gifts : props.horseshoes).items) if (!it.taken && Math.abs(it.x - R.x) < view * 0.6 && Math.abs(it.z - R.z) < view * 0.6) { const [x, y] = toS(it.x, it.z); ctx.fillStyle = xmasOn() ? '#e0453c' : '#ffd23a'; ctx.strokeStyle = xmasOn() ? '#fff2c0' : '#7a5200'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill(); ctx.stroke(); }
   for (const w of fauna.wild) if (Math.abs(w.x - R.x) < view * 0.5 && Math.abs(w.z - R.z) < view * 0.5) { const [x, y] = toS(w.x, w.z); ctx.fillStyle = '#6b3f1f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, w.scale < 0.8 ? 3 : 4.5, 0, TAU); ctx.fill(); ctx.stroke(); }
   S.horses.forEach((d, i) => { if (d.loc !== 'out' || (R.mode === 'ride' && i === S.cur)) return; const c = COATS[d.coat] || COATS.pej; edge(d.x, d.z, c.base, 6); });
   edge(STABLE.x, STABLE.z, '#b5452e', 7);
@@ -1402,7 +1416,8 @@ function collectionModal() {
   const lm = props.landmarks.map((L) => `<li>${S.found.includes(L.key) ? '✅' : '⬜'} ${S.found.includes(L.key) ? L.name : '???'}</li>`).join('');
   const fr = fauna.wild.map((w) => `<li>${S.friends.includes(w.name) ? '💛' : '🤍'} ${S.friends.includes(w.name) ? w.name : '???'}</li>`).join('');
   modal(`<h2>📒 Gyűjtemény</h2>
-    <p><b>Aranypatkók:</b> ${S.shoes.length}/${props.horseshoes.items.length} &nbsp; <b>Érmék:</b> ${S.coins}</p>
+    <p><b>Aranypatkók:</b> ${S.shoes.length}/${props.horseshoes.items.length} &nbsp; <b>Ajándékok:</b> ${S.gifts.length}/${props.gifts.items.length} &nbsp; <b>Érmék:</b> ${S.coins}</p>
+    <p style="color:#666;font-size:14px;margin-top:-6px">Télen a patkók helyén becsomagolt ajándékok várnak 🎁</p>
     <p><b>Készlet:</b> 🍎 ${S.inv.alma} alma, 🥕 ${S.inv.repa} répa <span style="color:#777;font-size:13px">(almáskert és veteményes a tanyán)</span></p>
     <h3 style="margin:10px 0 4px">Ritka virágok</h3><ul style="margin-top:0">${fl}</ul>
     <h3 style="margin:10px 0 4px">Felfedezések (${S.found.length}/${props.landmarks.length})</h3><ul style="columns:2;margin-top:0">${lm}</ul>
@@ -1415,7 +1430,7 @@ function updateHud() {
   for (const k of ['food', 'water', 'clean', 'mood']) {
     const e = $('hb_' + k); e.querySelector('s').style.width = st[k].toFixed(0) + '%'; e.classList.toggle('low', st[k] < 25);
   }
-  $('coinN').textContent = S.coins; $('shoeN').textContent = `${S.shoes.length}/${props.horseshoes.items.length}`;
+  $('coinN').textContent = S.coins; $('shoeN').textContent = xmasOn() ? `${S.gifts.length}/${props.gifts.items.length}` : `${S.shoes.length}/${props.horseshoes.items.length}`;
   const maxE = 40 + 0.6 * Math.min(st.food, st.water);
   $('energy').querySelector('s').style.width = (R.energy / 100 * 100).toFixed(0) + '%';
   $('energy').querySelector('s').style.background = R.tired ? '#e0533d' : R.energy > maxE - 1 ? '#ffd34d' : '#ffd34d';
@@ -1596,7 +1611,7 @@ function update(dt) {
   R.cullT = (R.cullT || 0) - dt; if (R.cullT <= 0) { R.cullT = 0.25; props.cull(camera.position); }
   world.waterUniforms.uTime.value = time; world.treeUniforms.uTime.value = time;
   world.sky.position.copy(camera.position);
-  props.update(dt, time); house.update(time); props.horseshoes.update(time, camera.position); props.collectUpdate(time, camera.position);
+  props.update(dt, time); house.update(time); (xmasOn() ? props.gifts : props.horseshoes).update(time, camera.position); house.cull(camera.position); props.cullXmas(camera.position); props.collectUpdate(time, camera.position);
   world.fallUniform.value = time;
   const fev = fauna.update(dt, time, { px: R.x, pz: R.z, pv: mounted || onFoot || driving ? R.v : 0, cx: camera.position.x, cz: camera.position.z, mode: onFoot ? 'ride' : R.mode, who: R.mode, others: ownSpots() });
   if (mounted || onFoot || driving) for (const e of fev) {
@@ -1611,7 +1626,9 @@ function update(dt) {
     if (sound.ctx) sound.water(clamp(1 - dw / 70, 0, 1) * 0.3 + clamp(1 - world.creekDist(R.x, R.z) / 25, 0, 1) * 0.08); }
   for (const k in parts) parts[k].update(dt);
   // nap / hold, ég, évszak
+  env.postFw = !!post.fw;
   env.update(dt, time, S ? S.tod : 10.5, focus, camera, R.mode === 'house');
+  post.setPalette(env.fw, env.sunDir);
   // következő akadály jelzése
   if (R.course.active) {
     const c = R.course.c, t = R.course.next > c.jumps.length ? c.finish : c.jumps[R.course.next - 1];
