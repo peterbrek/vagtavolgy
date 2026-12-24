@@ -28,14 +28,30 @@ const FW = {
     sunDir: { value: new THREE.Vector3(0, 0.2, 1) },
     fNear: { value: new THREE.Color('#e0905a') }, fMid: { value: new THREE.Color('#f2a868') }, fFar: { value: new THREE.Color('#f7cf9a') }, sunCol: { value: new THREE.Color('#ffd9a0') },
     fDist: { value: 230 }, hBase: { value: 2 }, hFall: { value: 22 }, fMax: { value: 0.93 }, fStart: { value: 32 },
-    shTint: { value: new THREE.Vector3(0.8, 0.86, 1.12) }, hiTint: { value: new THREE.Vector3(1.1, 1.0, 0.86) }, uSat: { value: 1.1 },
+    shTint: { value: new THREE.Vector3(0.8, 0.86, 1.12) }, hiTint: { value: new THREE.Vector3(1.1, 1.0, 0.86) }, uSat: { value: 1.1 }, uUnder: { value: 0 }, uTime: { value: 0 }, uWater: { value: -1.1 }, uwNear: { value: new THREE.Color('#2f9aa2') }, uwFar: { value: new THREE.Color('#0d5064') },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform mat4 projInv, camWorld; uniform vec3 camPos, sunDir, fNear, fMid, fFar, sunCol, shTint, hiTint;
-    uniform float fDist, hBase, hFall, fMax, fStart, uSat; varying vec2 vUv;
+    uniform float fDist, hBase, hFall, fMax, fStart, uSat, uUnder, uTime, uWater; uniform vec3 uwNear, uwFar; varying vec2 vUv;
+    float caustic(vec2 p, float t) { p *= 0.42; float a = sin(p.x * 2.9 + t * 1.2 + sin(p.y * 2.1 + t * 0.8) * 1.6); float b = sin(p.y * 2.6 - t * 1.0 + sin(p.x * 1.7 - t * 0.6) * 1.6); return pow(clamp(1.0 - abs(a + b) * 0.5, 0.0, 1.0), 6.0); }
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
       float d = texture2D(tDepth, vUv).x;
+      if (uUnder > 0.5) {
+        // víz alatt: kékeszöld pára, a vörös elnyelődik, fénymintázat a fenéken, fölfelé a világos vízfelszín
+        vec4 vq = projInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); vq /= vq.w;
+        vec3 wq = (camWorld * vq).xyz; vec3 rq = wq - camPos; float dq = length(rq); vec3 rdq = rq / max(dq, 1e-4);
+        float up = clamp(rdq.y, 0.0, 1.0);
+        vec3 surf = mix(uwNear * 1.4, vec3(0.75, 0.95, 0.95), pow(up, 5.0)) + vec3(0.25, 0.3, 0.25) * caustic(camPos.xz + rdq.xz * 6.0, uTime) * up;
+        if (d >= 0.99999) { gl_FragColor = vec4(surf, 1.0); return; }
+        vec3 col = c.rgb * vec3(0.6, 0.88, 0.96);
+        col *= 1.0 + caustic(wq.xz, uTime) * 0.5 * smoothstep(uWater - 14.0, uWater - 0.5, wq.y) * step(wq.y, uWater);
+        float f = 1.0 - exp(-dq / 21.0);
+        vec3 fc = mix(uwNear, uwFar, smoothstep(uWater - 1.0, uWater - 10.0, min(wq.y, camPos.y)));
+        col = mix(col, fc, clamp(f, 0.0, 0.97));
+        if (wq.y > uWater + 0.05) col = mix(col, surf, 0.85);
+        gl_FragColor = vec4(col, c.a); return;
+      }
       if (d >= 0.99999) { gl_FragColor = c; return; }
       vec4 vp = projInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); vp /= vp.w;
       vec3 wp = (camWorld * vp).xyz; vec3 ray = wp - camPos; float dist = length(ray); vec3 rd = ray / max(dist, 1e-4);
@@ -69,6 +85,7 @@ export class Post {
     this.r = renderer; this.scene = scene; this.camera = camera; this.q = null; this.composer = null; this.fwOn = true; this.fw = null;
   }
   // napszak szerinti paletta az Env-ből
+  setUnder(on, time, water) { if (!this.fw) return; const u = this.fw.uniforms; u.uUnder.value = on ? 1 : 0; u.uTime.value = time; u.uWater.value = water; }
   setPalette(F, sunDir) {
     if (!this.fw) return; const u = this.fw.uniforms;
     u.fNear.value.copy(F.fNear); u.fMid.value.copy(F.fMid); u.fFar.value.copy(F.fFar); u.sunCol.value.copy(F.sc); u.sunDir.value.copy(sunDir);

@@ -11,6 +11,9 @@ import { Sound } from './audio.js';
 import { DynTube, canvasTexture } from './geom.js';
 import { Rig, RIG, PARK } from './vehicle.js';
 import { Post } from './post.js';
+import { LakeLife } from './lakelife.js';
+import { Dolphins } from './dolphins.js';
+import { Beach } from './beach.js';
 import { clamp, lerp, smoothstep, damp, dampAngle, wrapAngle } from './noise.js';
 
 const $ = (id) => document.getElementById(id);
@@ -82,7 +85,7 @@ const R = {
 const input = { jx: 0, jy: 0, m: 0, gallop: false, jump: false, keys: {} };
 const cam = { yaw: Math.PI, pitch: 0.3, dist: 6, target: new THREE.Vector3(TIE.x, 1.3, TIE.z), user: 9, shake: 0 };
 
-let fauna, post, renderer, scene, camera, world, props, grass, horse, rider, sound, sun, hemi, mapCanvas, arrow, house, env, walker, reinMat, rig;
+let lakeLife, dolphins, beach, fauna, post, renderer, scene, camera, world, props, grass, horse, rider, sound, sun, hemi, mapCanvas, arrow, house, env, walker, reinMat, rig;
 const herd = []; // a saját lovak: { h: Horse, reins, ... } – S.horses-szal azonos sorrendben
 let parts = {}, time = 0, hudT = 0, saveT = 0, birdT = 5, autoQ = { t: 0, n: 0, acc: 0 }, pixelRatio = 1;
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
@@ -159,6 +162,7 @@ function init() {
   sound = new Sound();
   world.paddock = props.paddock;
   fauna = new Fauna(scene, world, sound);
+  lakeLife = new LakeLife(scene, world); dolphins = new Dolphins(scene); beach = new Beach(scene, world); // élet a tóban, delfinek, strand
   env = new Env({ renderer, scene, world, sun, hemi, props, house, grass, fauna });
   for (const m of props.xmasSnow) env.seasonize(m, 'snow');
   applySeason(S ? S.season : seasonOfDate());
@@ -180,7 +184,7 @@ function init() {
   setupUI();
   addEventListener('resize', onResize); onResize();
   if (S && S.newWorld) { delete S.newWorld; setTimeout(() => toast('A völgy kibővült: szurdok, vízesés, várrom, tanya és vadlovak várnak!', 'gold'), 1500); }
-  window.__vv = { rig: () => rig, enterTruck, exitTruck, loadHorse, unloadHorse, info: () => JSON.stringify(renderer.info.render) + JSON.stringify(renderer.info.memory), R, S: () => S, input, cam, horse: () => horse, herd, rider, world, house, env: () => env, dismount, mountHorse, enterHouse, exitHouse, addHorse, chooseHorse, toStall, sitOn, standUp, sleep, setTod, setSeason, foot: (x, z, y) => goFoot(x, z, y), saveNow: () => save(), props, enterCare, mount, setMode: (m) => (R.mode = m), startNew, sound, placeHorse, closeModal, fauna: () => fauna, step: (n, d = 1 / 30, r = true) => { for (let i = 0; i < n; i++) update(d); if (r) post.render(); }, render: () => post.render(), camera, renderer: () => renderer };
+  window.__vv = { beach: () => beach, dolphins: () => dolphins, lake: () => lakeLife, rig: () => rig, enterTruck, exitTruck, loadHorse, unloadHorse, info: () => JSON.stringify(renderer.info.render) + JSON.stringify(renderer.info.memory), R, S: () => S, input, cam, horse: () => horse, herd, rider, world, house, env: () => env, dismount, mountHorse, enterHouse, exitHouse, addHorse, chooseHorse, toStall, sitOn, standUp, sleep, setTod, setSeason, foot: (x, z, y) => goFoot(x, z, y), saveNow: () => save(), props, enterCare, mount, setMode: (m) => (R.mode = m), startNew, sound, placeHorse, closeModal, fauna: () => fauna, step: (n, d = 1 / 30, r = true) => { for (let i = 0; i < n; i++) update(d); if (r) post.render(); }, render: () => post.render(), camera, renderer: () => renderer };
   // első kép
   update(0.016); post.render();
   $('loading').style.opacity = '0'; setTimeout(() => $('loading').classList.add('hide'), 500);
@@ -272,6 +276,8 @@ function setupInput() {
   };
   hold($('btnGallop'), () => (input.gallop = true), () => (input.gallop = false));
   hold($('btnJump'), () => (input.jump = true));
+  hold($('btnUp'), () => (input.up = true), () => (input.up = false));
+  hold($('btnDown'), () => (input.down = true), () => (input.down = false));
 
   // kamera húzás + gondozás
   const cv = renderer.domElement; const ptrs = new Map();
@@ -324,6 +330,10 @@ function readKeys() {
 // a tó: télen befagy (korcsolyázni lehet rajta), nyáron úszni lehet benne
 const inLake = (x, z) => Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 32;
 const onIce = (x, z) => !!S && S.season === 'tel' && inLake(x, z) && world.heightAt(x, z) < WATER + 0.02;
+const lakeDepth = (x, z) => inLake(x, z) ? WATER - world.heightAt(x, z) : -9;
+const DIVE_MIN = 2.4; // ennél mélyebb vízben lehet lemerülni
+const WCOL = new THREE.Color('#e8f4ff'), _hv = new THREE.Vector3();
+function splashFx(x, z, k = 1) { if (sound.ctx) sound.splashIn(k); for (let i = 0; i < 10 + 12 * k; i++) parts.dust.emit(tmpV.set(x + (Math.random() - 0.5) * 0.5, WATER + 0.08, z + (Math.random() - 0.5) * 0.5), (Math.random() - 0.5) * 3 * k, 1.4 + Math.random() * 2.6 * k, (Math.random() - 0.5) * 3 * k, 0.8, 0.12 + 0.06 * k, WCOL, -9, 0.25); }
 const groundY = (x, z) => onIce(x, z) ? WATER + 0.03 : (house && house.onFloor(x, z)) ? house.floorY() : world.heightAt(x, z) + (world.inArena(x, z) ? 0.04 : world.inYard(x, z) ? 0.035 : 0);
 function gaitFor(v, prev) {
   const order = ['stand', 'walk', 'trot', 'canter', 'gallop'], th = [0.12, 2.9, 5.9, 10.2];
@@ -601,15 +611,19 @@ function footUpdate(dt) {
   if (k) { jx = k.jx; jy = k.jy; m = k.m; run = run || k.gallop; }
   // a tavon: télen korcsolya, nyáron úszás
   if (R.mode === 'foot') {
-    const ice = onIce(R.x, R.z), depth = WATER - world.heightAt(R.x, R.z), lake = inLake(R.x, R.z);
+    if (R.fall) return fallUpdate(dt);
+    const ice = onIce(R.x, R.z), depth = lakeDepth(R.x, R.z);
     if (ice && !R.skate) { R.skate = true; R.vx = Math.sin(R.yaw) * R.v; R.vz = Math.cos(R.yaw) * R.v; rider.setOutfit('skate'); leaveShoreWithHorse(); msgOnce('skate', 'Korcsolyázz! ⛸️ Húzd az ujjad arra, amerre siklanál; visszafelé húzva megállsz.', 120); }
     else if (!ice && R.skate) { R.skate = false; R.v = Math.min(R.v, 2.2); rider.setOutfit('ride'); }
-    const swimNow = S.season === 'nyar' && lake && depth > (R.swim ? 0.85 : 1.0);
-    if (swimNow && !R.swim) { R.swim = true; rider.setOutfit('swim'); leaveShoreWithHorse(); msgOnce('swim', 'Úszol! 🏊 Húzd az ujjad arra, amerre úsznál.', 120); sound.splash && sound.splash(1); }
+    const swimNow = R.dive || (S.season !== 'tel' && !R.pier && depth > (R.swim ? 0.85 : 1.0));
+    if (swimNow && !R.swim) { R.swim = true; R.swimT = 0; if (rider.outfit !== 'dive') rider.setOutfit('swim'); leaveShoreWithHorse(); msgOnce('swim', 'Úszol! 🏊 Húzd az ujjad arra, amerre úsznál. A mély vízben a ▼ Le gombbal lemerülhetsz.', 120); }
     else if (!swimNow && R.swim) R.swim = false;
-    if (!R.swim && rider.outfit === 'swim' && depth < 0.25) rider.setOutfit('ride');
-    if (!R.skate && !R.swim) R.shore = { x: R.x, z: R.z };
+    if (!R.swim && (rider.outfit === 'swim' || rider.outfit === 'dive') && depth < 0.25 && !R.pier) rider.setOutfit('ride');
+    if (!R.skate && !R.swim && !R.pier) R.shore = { x: R.x, z: R.z };
+    diveUI();
     if (R.skate) return skateUpdate(dt, m, jx, jy, run);
+    if (R.swim && !R.dive && (input.down || input.keys.KeyC) && depth > DIVE_MIN) startDive();
+    if (R.dive) return diveUpdate(dt, m, jx, jy, run);
     if (R.swim) return swimUpdate(dt, m, jx, jy, run);
   }
   let vt = 0;
@@ -619,17 +633,25 @@ function footUpdate(dt) {
     R.yaw = dampAngle(R.yaw, desired, 11, dt);
     vt = run || m > 0.88 ? 4.0 : lerp(0.8, 1.7, clamp((m - 0.12) / 0.6, 0, 1));
     if (R.mode === 'house') vt = Math.min(vt, 2.0);
-    else { const dC = WATER - world.heightAt(R.x, R.z); if (dC > 0.12 && !onIce(R.x, R.z)) vt *= clamp(1 - dC * 0.55, 0.45, 1); }
+    else if (!R.pier) { const dC = WATER - world.heightAt(R.x, R.z); if (dC > 0.12 && !onIce(R.x, R.z)) vt *= clamp(1 - dC * 0.55, 0.45, 1); }
   }
   R.v = damp(R.v, vt, vt > R.v ? 7 : 12, dt);
   const fx = Math.sin(R.yaw), fz = Math.cos(R.yaw);
   let nx = R.x + fx * R.v * dt, nz = R.z + fz * R.v * dt;
   const hC = world.heightAt(R.x, R.z), hN = world.heightAt(nx, nz), steep = (hN - hC) / Math.max(R.v * dt, 1e-3);
   // gázolás a tóban: lassít; nyáron mélyebben úszni lehet, télen a jégre rá lehet lépni
-  const dN = WATER - hN, iceN = onIce(nx, nz), swimOK = S.season === 'nyar' && inLake(nx, nz);
-  if ((dN > 0.45 && !iceN && !swimOK) || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18 || (steep > 1.4 && !iceN)) {
+  const dN = WATER - hN, iceN = onIce(nx, nz), swimOK = S.season !== 'tel' && inLake(nx, nz);
+  // a stég: a homok felől lehet rámenni; a széléről vagy a végéről a vízbe lehet ugrani
+  if (R.mode === 'foot') {
+    const onP = beach.onPier(nx, nz);
+    if (R.pier && !onP) {
+      if (beach.pierT(nx, nz) < 0.4) R.pier = false;
+      else { R.pier = false; R.fall = { y: beach.pier.deckY, vy: 2.6, h: Math.max(R.v, 1.8) }; leaveShoreWithHorse(); msgOnce('jumped', 'Hoppá! Beugrottál a vízbe! 🤸', 30); return; }
+    } else if (!R.pier && onP) { if (beach.pier.deckY - hN < 0.7) R.pier = true; else { nx = R.x; nz = R.z; } }
+  }
+  if (!R.pier && ((dN > 0.45 && !iceN && !swimOK) || (steep > 1.4 && !iceN)) || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18) {
     nx = R.x; nz = R.z;
-    if (dN > 0.45 && !iceN) msgOnce('deep', inLake(nx, nz) && S.season !== 'tel' ? 'Ilyenkor túl hideg a víz az úszáshoz. Nyáron lehet úszni! 🏊' : 'Ott már túl mély a víz!', 10);
+    if (dN > 0.45 && !iceN) msgOnce('deep', 'Ott már túl mély a víz!', 10);
   }
   const p = { x: nx, z: nz }; world.resolve(p, 0.27, 0, 'foot'); pushFromHorses(p, 0.3, -1); nx = p.x; nz = p.z;
   R.px = R.x; R.pz = R.z; R.x = nx; R.z = nz;
@@ -670,19 +692,61 @@ function skateUpdate(dt, m, jx, jy, run) {
     for (let i = 0; i < 6; i++) parts.dust.emit(tmpV.set(R.x + lx - Math.sin(R.yaw) * 0.3, WATER + 0.06, R.z + lz - Math.cos(R.yaw) * 0.3), (Math.random() - 0.5) * 1.2 + lx * 3, 0.4 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2 + lz * 3, 0.7, 0.12, new THREE.Color('#eef6ff'), -3, 1.2); }
   if (R.braking && Math.random() < dt * 30) { parts.dust.emit(tmpV.set(R.x, WATER + 0.06, R.z), (Math.random() - 0.5) * 2, 0.5 + Math.random(), (Math.random() - 0.5) * 2, 0.6, 0.15, new THREE.Color('#ffffff'), -3, 1); if (sound.ctx && Math.random() < dt * 6) sound.skate(0.8); }
 }
-// úszás (nyáron a tóban): lassabb, a fej a víz fölött, karcsapásonként csobbanás
+// úszás (a Monstervölgyből): gyorsúszás, a fej kint van a vízből, karcsapásonként csobbanás
 function swimUpdate(dt, m, jx, jy, run) {
   let vt = 0;
-  if (m > 0.12) { R.yaw = dampAngle(R.yaw, joyYaw(jx, jy), 3.2, dt); vt = run || m > 0.88 ? 2.3 : lerp(0.6, 1.5, clamp((m - 0.12) / 0.6, 0, 1)); }
-  R.v = damp(R.v, vt, vt > R.v ? 2.2 : 1.6, dt);
+  if (m > 0.12) { R.yaw = dampAngle(R.yaw, joyYaw(jx, jy), 3.5, dt); vt = run || m > 0.88 ? 2.1 : lerp(0.6, 1.5, clamp((m - 0.12) / 0.6, 0, 1)); }
+  R.v = damp(R.v, vt, vt > R.v ? 2.5 : 2, dt);
   let nx = R.x + Math.sin(R.yaw) * R.v * dt, nz = R.z + Math.cos(R.yaw) * R.v * dt;
-  if (!inLake(nx, nz) && WATER - world.heightAt(nx, nz) > 0.45) { nx = R.x; nz = R.z; }
-  const p = { x: nx, z: nz }; world.resolve(p, 0.3, 0, 'foot'); pushFromHorses(p, 0.3, -1);
+  if (!inLake(nx, nz)) { nx = R.x; nz = R.z; }
+  const p = { x: nx, z: nz }; beach.pushSwimmer(p); pushFromHorses(p, 0.3, -1);
   R.px = R.x; R.pz = R.z; R.x = p.x; R.z = p.z;
+  // létra a stég végén
+  const ld = Math.hypot(R.x - beach.ladder.x, R.z - beach.ladder.z);
+  R.swimT = (R.swimT || 0) + dt;
+  if (ld < 1.8 && R.swimT > 1.5) { msgOnce('ladder', 'Itt a létra! Úszz neki, és felmászol a stégre. 🪜', 60); const toL = Math.atan2(beach.ladder.x - R.x, beach.ladder.z - R.z); if (m > 0.12 && ld < 1.1 && Math.abs(wrapAngle(toL - R.yaw)) < 1.1) return climbPier(); }
   pickups(dt);
-  const st = Math.floor(rider.swph * 1 + 0.55);
-  if (st !== R.lastStroke) { R.lastStroke = st; if (R.v > 0.25) { if (sound.ctx) sound.splash(0.35 + R.v * 0.2);
-    for (let i = 0; i < 10; i++) parts.dust.emit(tmpV.set(R.x + Math.sin(R.yaw) * 0.45 + (Math.random() - 0.5) * 0.6, WATER + 0.05, R.z + Math.cos(R.yaw) * 0.45 + (Math.random() - 0.5) * 0.6), (Math.random() - 0.5) * 1.4, 1 + Math.random() * 1.2, (Math.random() - 0.5) * 1.4, 0.55, 0.12, new THREE.Color('#e8f4ff'), -9, 0.5); } }
+  if (R.v > 0.2) { const st = Math.floor((rider.swph || 0) * 2); if (st !== R.lastStroke) { R.lastStroke = st; if (sound.ctx) sound.swimStroke(0.9); const h = rider.handWorld(st % 2, _hv);
+    for (let i = 0; i < 6; i++) parts.dust.emit(tmpV.set(h.x, WATER + 0.05, h.z), (Math.random() - 0.5) * 1.6, 0.8 + Math.random() * 1.6, (Math.random() - 0.5) * 1.6, 0.55, 0.1, WCOL, -9, 0.3); } }
+}
+function climbPier() {
+  const P = beach.pier; R.swim = false; R.dive = false; R.pier = true; R.v = 0;
+  R.x = P.S.x + P.A.x * (P.L - 0.9); R.z = P.S.z + P.A.z * (P.L - 0.9); R.yaw = P.yaw + Math.PI;
+  for (let i = 0; i < 8; i++) parts.dust.emit(tmpV.set(R.x, P.deckY + 0.3, R.z), (Math.random() - 0.5) * 0.6, 0.3, (Math.random() - 0.5) * 0.6, 0.6, 0.1, WCOL, -6, 0.5);
+  toast('Felmásztál a stégre! A végéről beugorhatsz a vízbe. 🤸');
+}
+// a stégről a vízbe ugrás: rövid ív, nagy csobbanás
+function fallUpdate(dt) {
+  const F = R.fall; F.vy -= 13 * dt; F.y += F.vy * dt;
+  let nx = R.x + Math.sin(R.yaw) * F.h * dt, nz = R.z + Math.cos(R.yaw) * F.h * dt;
+  if (beach.onPier(nx, nz, -0.3) && F.y < beach.pier.deckY + 0.3) { nx = R.x; nz = R.z; } // ne essen vissza a stég alá
+  R.x = nx; R.z = nz;
+  const d = lakeDepth(R.x, R.z), floor = d > 1.0 && S.season !== 'tel' ? WATER - 1.0 : Math.max(world.heightAt(R.x, R.z), onIce(R.x, R.z) ? WATER + 0.03 : -99);
+  if (F.y <= floor) { R.fall = null; R.v = F.h * 0.3; if (d > 0.2) splashFx(R.x, R.z, d > 1 ? 1.3 : 0.6); else if (sound.ctx) sound.thud(); }
+}
+function startDive() {
+  R.dive = true; R.dy = WATER - 0.35; R.dvy = -1.2; rider.setOutfit('dive'); splashFx(R.x, R.z, 0.7);
+  msgOnce('dive', 'Búvárruhában vagy! 🤿 Húzd az ujjad arra, amerre úsznál, a ▲ Fel / ▼ Le gombbal fel és le úszol. Keresd meg a bohóchalakat és a csikóhalakat!', 120);
+}
+function diveUI() { const on = !!(R.mode === 'foot' && (R.dive || (R.swim && lakeDepth(R.x, R.z) > DIVE_MIN))); if (on !== !!R.diveUI) { R.diveUI = on; document.body.classList.toggle('dive', on); if (on && !R.dive) msgOnce('candive', 'Itt már mély a víz: a ▼ Le gombbal lemerülhetsz! 🤿', 120); } }
+function diveUpdate(dt, m, jx, jy, run) {
+  const K = input.keys, up = input.up || K.Space || K.PageUp, dn = input.down || K.KeyC || K.PageDown;
+  let vt = 0;
+  if (m > 0.12) { R.yaw = dampAngle(R.yaw, joyYaw(jx, jy), 3, dt); vt = run || m > 0.88 ? 2.8 : lerp(0.6, 2.2, clamp((m - 0.12) / 0.6, 0, 1)); }
+  R.v = damp(R.v, vt, 2.5, dt);
+  R.dvy = damp(R.dvy || 0, (up ? 1.5 : 0) - (dn ? 1.5 : 0), 3, dt);
+  let nx = R.x + Math.sin(R.yaw) * R.v * dt, nz = R.z + Math.cos(R.yaw) * R.v * dt, ny = R.dy + R.dvy * dt;
+  const bN = world.heightAt(nx, nz) + 0.5;
+  if (bN > WATER - 0.25 || !inLake(nx, nz)) { nx = R.x; nz = R.z; ny = Math.max(ny, R.dy + 0.6 * dt); } // a part felé emelkedik
+  ny = Math.max(ny, world.heightAt(nx, nz) + 0.5); ny = Math.min(ny, WATER - 0.3);
+  const p = { x: nx, y: ny, z: nz }; dolphins.pushOut(p); beach.pushSwimmer(p);
+  R.px = R.x; R.pz = R.z; R.x = p.x; R.z = p.z; R.dy = clamp(p.y, world.heightAt(p.x, p.z) + 0.45, WATER - 0.3);
+  // buborékok
+  if ((R.bubT = (R.bubT || 0) - dt) < 0) { R.bubT = 2.2 + Math.random(); if (sound.ctx) sound.bubbles(0.8); const h = rider.head.getWorldPosition(_hv);
+    for (let i = 0; i < 7; i++) parts.dust.emit(tmpV.set(h.x + (Math.random() - 0.5) * 0.15, h.y + 0.1, h.z + (Math.random() - 0.5) * 0.15), (Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3, Math.min(2.2, (WATER - h.y) / 1.2), 0.06 + Math.random() * 0.05, WCOL, 1.5, 0.2); }
+  // feljutott a felszínre
+  if (R.dy >= WATER - 0.32 && R.dvy > 0.2) { R.dive = false; R.dvy = 0; splashFx(R.x, R.z, 0.5); }
+  pickups(dt);
 }
 
 // ---------- pickup + lószállító ----------
@@ -1037,7 +1101,7 @@ function startRide() {
   stopLead(); leaveHouse(); R.trl = null; if (rig) { rig.v = 0; rig.steer = 0; }
   const d = S.horses[S.cur];
   d.loc = 'ride'; R.mode = 'ride'; R.pose = null; R.jump.active = false; R.jump.queued = null; R.lift = 0; R.refuse = 0; R.drink = 0;
-  horse = herd[S.cur].h; rider.setOutfit('ride'); R.skate = R.swim = false; rider.attach(horse);
+  horse = herd[S.cur].h; rider.setOutfit('ride'); R.skate = R.swim = R.dive = R.pier = false; R.fall = null; R.diveUI = false; document.body.classList.remove('dive'); rider.attach(horse);
   cam.yaw = R.yaw; cam.pitch = 0.26; cam.user = 9; cam.target.set(R.x, 1.9, R.z);
   $('care').classList.add('hide'); $('hud').classList.remove('hide'); $('hud').classList.remove('foot'); $('hud').classList.remove('drive'); $('title').classList.add('hide');
   $('hname').textContent = S.name;
@@ -1062,7 +1126,7 @@ function dismount() {
   save();
 }
 function goFoot(x = R.x, z = R.z, yaw = R.yaw) {
-  rider.detach(walker); rider.setOutfit('ride'); rider.setHelmet(true); R.skate = R.swim = false; if (rig) { rig.v = 0; rig.steer = 0; }
+  rider.detach(walker); rider.setOutfit('ride'); rider.setHelmet(true); R.skate = R.swim = R.dive = R.pier = false; R.fall = null; R.diveUI = false; document.body.classList.remove('dive'); if (rig) { rig.v = 0; rig.steer = 0; }
   R.mode = 'foot'; R.pose = null; R.x = x; R.z = z; R.yaw = yaw; R.v = 0; R.px = x; R.pz = z; R.lift = 0; R.jump.active = false;
   const p = { x, z }; world.resolve(p, 0.3, 0); R.x = p.x; R.z = p.z;
   $('care').classList.add('hide'); $('hud').classList.remove('hide'); $('hud').classList.add('foot'); $('hud').classList.remove('drive'); $('title').classList.add('hide'); $('careHint').classList.add('hide');
@@ -1156,7 +1220,7 @@ function setSeason(k) { S.season = k; applySeason(k); grass.last.set(1e9, 1e9); 
 function applySeason(k) {
   env.setSeason(k);
   const x = k === 'tel';
-  props.setXmas(x); house.setXmas(x, x || k === 'osz');
+  props.setXmas(x); house.setXmas(x, x || k === 'osz'); beach.setSeason(k);
   document.querySelectorAll('.ico-shoe').forEach((e) => (e.innerHTML = x ? ICON.gift : ICON.shoe));
   hudT = 0;
 }
@@ -1338,6 +1402,7 @@ function setupUI() {
     if (!b) return; if (b.dataset.close !== undefined) return closeModal();
     const a = b.dataset.m;
     if (a === 'stable') { closeModal(); enterCare(); }
+    if (a === 'beach') { closeModal(); if (R.mode === 'ride') dismount(); leaveHouse(); const sp = beach.spawn; goFoot(sp.x, sp.z, sp.yaw); cam.yaw = sp.yaw; cam.pitch = 0.2; }
     if (a === 'home') { closeModal(); if (R.mode === 'ride') dismount(); leaveHouse(); const p = house.toWorld(house.doorOut.x, house.doorOut.z + 1.2); goFoot(p.x, p.z, Math.PI); cam.yaw = Math.PI; }
     if (a === 'tod') { const i = (TOD_PRESETS.findIndex((t) => t.k === todKey()) + 1) % TOD_PRESETS.length, t = TOD_PRESETS[i]; if (t.auto) S.todAuto = true; else setTod(presetHour(t.k, S.season), false); save(); openMenu(); }
     if (a === 'season') { const ks = Object.keys(SEASONS); setSeason(ks[(ks.indexOf(S.season) + 1) % ks.length]); openMenu(); }
@@ -1359,6 +1424,7 @@ function openMenu() {
     <button class="big" data-close>▶️ Folytatás</button>
     <button class="big alt" data-m="stable">🐴 Az istállóhoz (gondozás)</button>
     <button class="big alt" data-m="home">🏡 Haza, a házhoz</button>
+    <button class="big alt" data-m="beach">${S.season === 'tel' ? '⛸️ A befagyott tóhoz' : '🏖️ Strand és tó'}</button>
     <button class="big alt" data-m="arena">🏁 Díjugrató pálya</button>
     <button class="big alt" data-m="terep">🌳 Terepugrató pálya</button>
     ${R.mode !== 'drive' && Math.hypot(rig.x - PARK.x, rig.z - PARK.z) > 25 ? '<button class="big alt" data-m="truck">🚙 A kocsi vissza az istálló mellé</button>' : ''}
@@ -1436,7 +1502,7 @@ function openBigMap() {
   ctx.strokeStyle = 'rgba(120,85,50,.0)';
   for (const it of (xmasOn() ? props.gifts : props.horseshoes).items) if (!it.taken) { const [x, y] = toS(it.x, it.z); ctx.fillStyle = xmasOn() ? '#e0453c' : '#ffd23a'; ctx.strokeStyle = xmasOn() ? '#fff2c0' : '#7a5200'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fill(); ctx.stroke(); }
   const label = (txt, x, z) => { const [sx, sy] = toS(x, z); ctx.font = 'bold 27px system-ui'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(txt, sx, sy); ctx.fillStyle = '#2a2733'; ctx.fillText(txt, sx, sy); };
-  label('🏠 Istálló', STABLE.x, STABLE.z - 10); label('🏁 Aréna', ARENA.x, ARENA.z - ARENA.hd - 6); label(S.season === 'tel' ? '⛸️ Tó (jég)' : S.season === 'nyar' ? '🏊 Tó' : 'Tó', LAKE.x, LAKE.z);
+  label('🏠 Istálló', STABLE.x, STABLE.z - 10); label('🏁 Aréna', ARENA.x, ARENA.z - ARENA.hd - 6); label(S.season === 'tel' ? '⛸️ Tó (jég)' : '🏊 Tó', LAKE.x, LAKE.z - 6); label('🏖️ Strand', beach.center.x + 14, beach.center.z + 16);
   for (const L of props.landmarks) if (!['to'].includes(L.key)) label((S.found.includes(L.key) ? '' : '❔ ') + L.name, L.x, L.z + (L.key === 'vizeses' ? 14 : L.key === 'vadlovak' ? -38 : 0));
   { const hp = fauna.herdPos(), [hx, hy] = toS(hp.x, hp.z); ctx.font = '46px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🐴', hx, hy); ctx.textBaseline = 'alphabetic'; }
   S.horses.forEach((d, i) => { if (d.loc !== 'out' || (R.mode === 'ride' && i === S.cur)) return; const [x, y] = toS(d.x, d.z), c = COATS[d.coat] || COATS.pej; ctx.fillStyle = c.base; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill(); ctx.stroke(); label(d.name, d.x, d.z - 14); });
@@ -1512,7 +1578,7 @@ function updateHud() {
   const nearStable = Math.abs(R.x - STABLE.x) < STABLE.w / 2 + 2 && R.z > STABLE.z && R.z < TIE.z + 7;
   const foot = R.mode === 'foot', inHouse = R.mode === 'house';
   const drive = R.mode === 'drive';
-  $('gaitlbl').textContent = R.mode === 'ride' ? (R.jump.active ? 'Ugrás!' : GAIT_HU[R.gait]) : drive ? `${Math.round(Math.abs(rig.v) * 3.6)} km/h` : inHouse ? (R.pose ? '' : 'Otthon') : R.skate ? (R.braking ? 'Fékezés' : 'Korcsolya') : R.swim ? 'Úszás' : R.v > 2.6 ? 'Futás' : R.v > 0.2 ? 'Séta' : 'Gyalog';
+  $('gaitlbl').textContent = R.mode === 'ride' ? (R.jump.active ? 'Ugrás!' : GAIT_HU[R.gait]) : drive ? `${Math.round(Math.abs(rig.v) * 3.6)} km/h` : inHouse ? (R.pose ? '' : 'Otthon') : R.skate ? (R.braking ? 'Fékezés' : 'Korcsolya') : R.dive ? `${R.v > 0.2 ? 'Búvárúszás' : 'Lebeg'} · ↓ ${Math.max(0, Math.round(WATER - R.dy))} m` : R.fall ? 'Csobbanás!' : R.swim ? (R.v > 0.2 ? 'Úszás' : 'Lebeg') : R.v > 2.6 ? 'Futás' : R.v > 0.2 ? 'Séta' : 'Gyalog';
   $('btnGallop').textContent = R.mode === 'ride' ? 'Galopp' : drive ? 'Duda' : R.skate || R.swim ? 'Gyorsan' : 'Futás';
   if (R.mode === 'ride') {
     if (nearStable && R.v < 3) html += B('stable', '🧽 Gondozás') + B('box', '📥 Boxba', S.cur);
@@ -1665,15 +1731,16 @@ function update(dt) {
       if (P.kind === 'lie' && Math.random() < dt * 0.6) parts.star.emit(tmpV.set(P.x, fy + P.y + 0.5, P.z - 0.6), 0.1, 0.35, 0, 2.2, 0.12, new THREE.Color('#cfe0ff'), 0, 0.8);
     } else {
       const gy = R.mode === 'house' ? house.floorY() : groundY(R.x, R.z);
-      if (R.swim) {
-        // úszás: a test a felszín alatt fekszik, csak a fej és a vállak látszanak; nyugalomban függőlegesebb (taposás)
-        const k = clamp(R.v / 1.2, 0, 1); R.swimTilt = damp(R.swimTilt || 0.4, lerp(0.35, 1.1, k), 3, dt);
-        walker.position.set(R.x, WATER + 0.13 - 0.52 * Math.cos(R.swimTilt) + Math.sin(time * 3.1) * 0.025, R.z); walker.rotation.set(0, R.yaw, 0); rider.root.rotation.set(R.swimTilt, 0, 0);
-      } else {
-        walker.position.set(R.x, gy + 0.915 + (R.skate ? 0.065 : 0), R.z); walker.rotation.set(0, R.yaw, 0); rider.root.rotation.set(0, 0, 0);
-      }
+      walker.rotation.set(0, R.yaw, 0);
+      if (R.dive) { walker.position.set(R.x, R.dy, R.z); rider.root.rotation.set(1.5 - clamp(R.dvy || 0, -1.5, 1.5) * 0.35, 0, 0); }
+      else if (R.fall) { walker.position.set(R.x, R.fall.y + 0.915, R.z); rider.root.rotation.set(clamp(0.25 - R.fall.vy * 0.08, -0.2, 0.7), 0, 0); }
+      else if (R.swim) {
+        // úszás: hasra fordulva, a fej kint van a vízből, kicsit ring a víz
+        walker.position.set(R.x, WATER - 0.085 + Math.sin(time * 2.2) * 0.03, R.z); rider.root.rotation.set(1.22, 0, 0);
+        if (Math.random() < dt * 3) parts.dust.emit(tmpV.set(R.x + Math.sin(R.yaw) * 0.6, WATER + 0.04, R.z + Math.cos(R.yaw) * 0.6), (Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4, 0.6, 0.1, WCOL, -1, 0.5);
+      } else { walker.position.set(R.x, (R.pier && R.mode === 'foot' ? beach.pier.deckY : gy) + 0.915 + (R.skate ? 0.065 : 0), R.z); rider.root.rotation.set(0, 0, 0); }
     }
-    rider.updateFoot(dt, { v: R.v, pose: P ? P.kind : R.swim ? 'swim' : R.skate ? 'skate' : 'stand', push: R.skPush });
+    rider.updateFoot(dt, { v: R.fall ? 0 : R.v, pose: P ? P.kind : R.dive ? 'dive' : R.swim && !R.fall ? 'swim' : R.skate ? 'skate' : 'stand', push: R.skPush });
     walker.updateMatrixWorld(true);
   }
   rigUpdate(dt);
@@ -1689,7 +1756,7 @@ function update(dt) {
   world.sky.position.copy(camera.position);
   props.update(dt, time); house.update(time); (xmasOn() ? props.gifts : props.horseshoes).update(time, camera.position); house.cull(camera.position); props.cullXmas(camera.position); props.collectUpdate(time, camera.position);
   world.fallUniform.value = time;
-  const onLake = onFoot && (R.skate || R.swim) && R.shore;
+  const onLake = onFoot && (R.skate || R.swim || R.dive || R.pier || R.fall) && R.shore;
   const fev = fauna.update(dt, time, { px: onLake ? R.shore.x : R.x, pz: onLake ? R.shore.z : R.z, pv: onLake ? 0 : mounted || onFoot || driving ? R.v : 0, cx: camera.position.x, cz: camera.position.z, mode: onFoot ? 'ride' : R.mode, who: R.mode, others: ownSpots() });
   if (mounted || onFoot || driving) for (const e of fev) {
     if (e.type === 'flee') msgOnce('flee', driving ? 'A vadlovak megijedtek a kocsitól!' : 'A vadlovak megijedtek! Lassan, lépésben közelíts hozzájuk.', 20);
@@ -1698,6 +1765,32 @@ function update(dt) {
     if (e.type === 'follow') { toast('A vadlovak óvatosan követnek! 🐴 Maradj lépésben, és elkísérnek.', 'good'); sound.nicker(); }
     if (e.type === 'home') toast(e.why === 'fast' ? 'Túl gyorsan mentél, a vadlovak lemaradtak. Visszaindultak a rétjükre.' : e.why === 'idle' ? 'A vadlovak megunták a várakozást, és hazaindultak a rétjükre.' : 'A vadlovak szem elől vesztettek, és visszamentek a rétjükre.');
   }
+  { const nearLake = Math.hypot(camera.position.x - LAKE.x, camera.position.z - LAKE.z) < LAKE.r + 115, frozen = !!S && S.season === 'tel';
+    const diver = onFoot && R.dive ? { x: R.x, y: R.dy, z: R.z } : null, swimmer = onFoot && R.swim && !R.dive ? { x: R.x, z: R.z } : null;
+    const dev = dolphins.update(dt, time, { swimmer, diver, frozen, near: nearLake }, (x, z) => world.heightAt(x, z));
+    for (const e of dev) {
+      const dd = Math.hypot(e.x - camera.position.x, e.z - camera.position.z);
+      if (e.type === 'splash' && dd < 140) {
+        for (let i = 0; i < (e.big ? 24 : 12); i++) parts.dust.emit(tmpV.set(e.x + (Math.random() - 0.5) * 0.7, WATER + 0.06, e.z + (Math.random() - 0.5) * 0.7), (Math.random() - 0.5) * 2.4 + e.vx * 0.12, 1.4 + Math.random() * (e.big ? 3.6 : 2.4), (Math.random() - 0.5) * 2.4 + e.vz * 0.12, 0.9, e.big ? 0.2 : 0.15, WCOL, -9, 0.3);
+        if (sound.ctx) sound.splash(clamp(1 - dd / 100, 0.05, 1) * (e.big ? 1.3 : 0.7) * e.s);
+        if (!e.big && dd < 80) { if (sound.ctx && Math.random() < 0.6) sound.dolphin(clamp(1 - dd / 80, 0.15, 1)); if (dd < 75) msgOnce('dolphin', 'Nézd, delfinek ugrálnak a tóban! 🐬', 300); }
+      }
+      if (e.type === 'click' && sound.ctx) sound.dolphin(0.8, true);
+    }
+    lakeLife.update(dt, time, diver, nearLake && !frozen, dolphins.avoiders());
+    if (diver) {
+      for (const a of lakeLife.anem) if (Math.hypot(a.x - R.x, a.z - R.z) < 4) { msgOnce('clown', 'Bohóchalak a tengerirózsában! 🐠 Ha közel úszol, elbújnak a csápok közé.', 200); break; }
+      for (const h of lakeLife.horses) if (Math.hypot(h.x - R.x, h.z - R.z) < 3.5) { msgOnce('seahorse', 'Csikóhal! A farkával kapaszkodik, és lassan lebeg. 🌊', 200); break; }
+      if (dolphins.mode === 'play') msgOnce('dolphinPlay', 'A delfinek odaúsztak hozzád, és körbeúsznak! 🐬', 200);
+    }
+    beach.cull(camera.position.x, camera.position.z);
+    if (nearLake) {
+      const mv = [];
+      if (R.mode === 'foot' && !R.dive) mv.push({ x: R.x, z: R.z, y: R.swim ? WATER : R.pier ? beach.pier.deckY : world.heightAt(R.x, R.z), vx: Math.sin(R.yaw) * R.v, vz: Math.cos(R.yaw) * R.v, r: R.swim ? 0.45 : 0.32 });
+      if (mounted) { const fx = Math.sin(R.yaw), fz = Math.cos(R.yaw); for (const o of [0, 0.85]) mv.push({ x: R.x + fx * o, z: R.z + fz * o, y: world.heightAt(R.x, R.z), vx: fx * R.v, vz: fz * R.v, r: 0.6 }); }
+      const kick = beach.update(dt, time, mv);
+      if (kick) { if (sound.ctx) sound.boing(kick); msgOnce('ball', 'Pattan a strandlabda! ⚽ Rúgd be a vízbe, vagy lóval is meglököd.', 300); }
+    } }
   { const wb = world.waterfallBase, dw = Math.hypot(camera.position.x - wb.x, camera.position.z - wb.z);
     if (dw < 70 && Math.random() < dt * 30) parts.dust.emit(tmpV.set(wb.x + (Math.random() - 0.5) * 4, wb.y + 0.3, wb.z + (Math.random() - 0.5) * 4), (Math.random() - 0.5) * 1.5, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 1.5, 1.4, 0.7, new THREE.Color('#eef6fb'), -0.3, 2);
     if (sound.ctx) sound.water(clamp(1 - dw / 70, 0, 1) * 0.3 + clamp(1 - world.creekDist(R.x, R.z) / 25, 0, 1) * 0.08); }
@@ -1706,6 +1799,9 @@ function update(dt) {
   env.postFw = !!post.fw;
   env.update(dt, time, S ? S.tod : 10.5, focus, camera, R.mode === 'house');
   post.setPalette(env.fw, env.sunDir);
+  { const cx = camera.position.x, cz = camera.position.z, under = camera.position.y < WATER - 0.02 && lakeDepth(cx, cz) > 0 && !(S && S.season === 'tel');
+    post.setUnder(under, time, WATER);
+    if (under && !post.fw && scene.fog) { scene.fog.color.set('#1f6a78'); scene.fog.near = 0.5; scene.fog.far = 26; } }
   // következő akadály jelzése
   if (R.course.active) {
     const c = R.course.c, t = R.course.next > c.jumps.length ? c.finish : c.jumps[R.course.next - 1];
@@ -1766,8 +1862,8 @@ function updateCamera(dt) {
     if (cam.user > 1.3 && Math.abs(rig.v) > 0.5) { cam.yaw = dampAngle(cam.yaw, rig.yaw, 1.8 * clamp(Math.abs(rig.v) / 4, 0.3, 1), dt); cam.pitch = damp(cam.pitch, 0.36, 1.2, dt); }
     cam.target.x = damp(cam.target.x, tgt.x, 12, dt); cam.target.z = damp(cam.target.z, tgt.z, 12, dt); cam.target.y = damp(cam.target.y, tgt.y, 6, dt);
   } else if (R.mode === 'foot') {
-    tgt = tmpV3.set(R.x, R.swim ? WATER + 0.7 : groundY(R.x, R.z) + (R.skate ? 1.35 : 1.4), R.z);
-    dist = (R.skate ? 4.6 : R.swim ? 4.2 : 3.9) * (portrait ? 1.3 : 1) * (cam.zoom || 1);
+    tgt = tmpV3.set(R.x, R.dive ? R.dy + 0.35 : R.fall ? R.fall.y + 1.4 : R.swim ? WATER + 0.7 : (R.pier ? beach.pier.deckY : groundY(R.x, R.z)) + (R.skate ? 1.35 : 1.4), R.z);
+    dist = (R.skate ? 4.6 : R.dive ? 4.4 : R.swim ? 4.2 : 3.9) * (portrait ? 1.3 : 1) * (cam.zoom || 1);
     if (cam.user > 1.3 && R.v > 0.5) { cam.yaw = dampAngle(cam.yaw, R.yaw, 1.6, dt); cam.pitch = damp(cam.pitch, 0.26, 1.2, dt); }
     cam.target.x = damp(cam.target.x, tgt.x, 12, dt); cam.target.z = damp(cam.target.z, tgt.z, 12, dt); cam.target.y = damp(cam.target.y, tgt.y, 7, dt);
   } else if (R.mode === 'house') {
@@ -1797,8 +1893,10 @@ function updateCamera(dt) {
     if (R.mode === 'house') camera.position.y = Math.min(camera.position.y, house.ceilingY() - 0.22);
   }
   { const fov = R.mode === 'house' ? (portrait ? 80 : 70) : (portrait ? 62 : 55); if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = damp(camera.fov, fov, 6, dt); camera.updateProjectionMatrix(); } }
-  const gyc = Math.max(world.heightAt(camera.position.x, camera.position.z), inLake(camera.position.x, camera.position.z) ? WATER + 0.1 : -99) + 0.5;
+  const diving = R.mode === 'foot' && R.dive;
+  const gyc = diving ? world.heightAt(camera.position.x, camera.position.z) + 0.4 : Math.max(world.heightAt(camera.position.x, camera.position.z), inLake(camera.position.x, camera.position.z) ? WATER + 0.1 : -99) + 0.5;
   if (camera.position.y < gyc) camera.position.y = gyc;
+  if (diving && R.dy < WATER - 0.9) camera.position.y = Math.min(camera.position.y, WATER - 0.2); // lemerülve a kamera is a víz alatt marad
   if (cam.shake > 0) { cam.shake -= dt; camera.position.y += (Math.random() - 0.5) * cam.shake * 0.4; }
   camera.lookAt(cam.target);
   const side = R.mode === 'care' || R.mode === 'title';

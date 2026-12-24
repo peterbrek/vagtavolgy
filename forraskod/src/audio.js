@@ -92,6 +92,16 @@ export class Sound {
   brush() { this.burst({ f: 3500, q: 0.7, dur: 0.12, vol: 0.06 }); }
   munch() { for (let i = 0; i < 3; i++) this.burst({ f: 2000, q: 1, dur: 0.05, vol: 0.12, at: i * 0.16 }); }
   splash(v = 1) { this.burst({ f: 1200, q: 0.5, dur: 0.35, vol: 0.2 * v }); this.burst({ f: 500, q: 0.6, type: 'lowpass', dur: 0.25, vol: 0.12 * v, at: 0.03 }); }
+  swimStroke(vol = 1) { const R = Math.random; this.burst({ f: 900 + R() * 500, q: 0.6, dur: 0.22, vol: 0.09 * vol }); this.burst({ f: 2600 + R() * 800, q: 0.9, dur: 0.12, vol: 0.04 * vol, at: 0.05 }); }
+  splashIn(k = 1) { this.burst({ f: 700, q: 0.5, dur: 0.45, vol: 0.22 * k }); this.burst({ f: 2200, q: 0.7, dur: 0.3, vol: 0.1 * k, at: 0.05 }); this.tone({ f: 180, f2: 90, dur: 0.25, vol: 0.08 * k }); }
+  bubbles(vol = 1) { for (let i = 0; i < 7; i++) { const f = 300 + Math.random() * 500; this.tone({ f, f2: f * 1.8, dur: 0.07, vol: 0.05 * vol, at: i * 0.07 + Math.random() * 0.04 }); } this.burst({ f: 500, q: 0.6, type: 'lowpass', dur: 0.5, vol: 0.07 * vol }); }
+  // delfin: magas, csipogó füttyök, vagy kattogás
+  dolphin(vol = 1, click = false) {
+    if (click) { for (let i = 0; i < 9; i++) this.burst({ f: 3800 + Math.random() * 1500, q: 4, dur: 0.018, vol: 0.06 * vol, at: i * 0.045 }); return; }
+    const b = 3200 + Math.random() * 900;
+    this.tone({ f: b, f2: b * 1.7, dur: 0.18, vol: 0.05 * vol, type: 'sine' }); this.tone({ f: b * 1.7, f2: b * 1.1, dur: 0.16, vol: 0.045 * vol, type: 'sine', at: 0.17 }); this.tone({ f: b * 1.2, f2: b * 1.9, dur: 0.12, vol: 0.04 * vol, type: 'sine', at: 0.36 });
+  }
+  boing(v = 1) { this.tone({ f: 320, f2: 520, dur: 0.12, vol: 0.12 * v, type: 'triangle' }); this.burst({ f: 900, q: 0.8, dur: 0.06, vol: 0.06 * v }); }
   skate(v = 1) { this.burst({ f: 5200, q: 1.8, dur: 0.22, vol: 0.05 * v }); this.burst({ f: 2600, q: 3, dur: 0.14, vol: 0.03 * v, at: 0.02 }); }
   // motor: fűrészfog + négyszög alhang, aluláteresztő szűrővel; a fordulat a sebességgel nő
   engine(level, speed = 0, thr = 0) {

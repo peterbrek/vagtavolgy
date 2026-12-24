@@ -11,6 +11,8 @@ export const HOUSE = { x: 3, z: -38.4, w: 12, d: 9.8 };
 export const TIE = { x: -20, z: -25 };
 export const ARENA = { x: 45, z: 15, hw: 42, hd: 24 };
 export const LAKE = { x: -175, z: 45, r: 48 };
+// strand a tó északkeleti partján (a part irányszöge a tó közepéből nézve)
+export const BEACH = { a: 0.42, half: 0.36, x: -175 + Math.cos(0.42) * 52, z: 45 + Math.sin(0.42) * 52 };
 export const YARD = { x0: -36, x1: 11, z0: -33.4, z1: -14 };
 export const SUN_DIR = new THREE.Vector3(0.55, 0.64, 0.42).normalize();
 export const WORLD_VERSION = 2;
@@ -38,7 +40,7 @@ const PATH_B = [[-212, -165], [-128, -105], [-62, -38]];
 const COL = {
   grassA: new THREE.Color('#4f7f2c'), grassB: new THREE.Color('#6f9a3a'), dry: new THREE.Color('#a39f55'),
   forest: new THREE.Color('#3d6527'), dirt: new THREE.Color('#8a6c4a'), dirt2: new THREE.Color('#9b7d58'),
-  sand: new THREE.Color('#cdbb8c'), mud: new THREE.Color('#6b5f45'), rock: new THREE.Color('#7f7b74'),
+  sand: new THREE.Color('#cdbb8c'), mud: new THREE.Color('#6b5f45'), beach: new THREE.Color('#ead7a6'), bed: new THREE.Color('#b4a47a'), bedDeep: new THREE.Color('#7f8a6a'), rock: new THREE.Color('#7f7b74'),
   rock2: new THREE.Color('#999389'), snow: new THREE.Color('#f2f4f7'), litter: new THREE.Color('#8f6a2e'),
   birchG: new THREE.Color('#78a443'), gravel: new THREE.Color('#a99a80'), soil: new THREE.Color('#6e5a40'),
   strata: [new THREE.Color('#b98a5e'), new THREE.Color('#9e6b45'), new THREE.Color('#c9a27a'), new THREE.Color('#8d7a66')],
@@ -118,6 +120,12 @@ export class World {
   creekDist(x, z) { return this.creek.at(x, z); }
   canyonDist(x, z) { return this.canyon.at(x, z); }
   autumnAt(x, z) { return smoothstep(250, 300, x) * (1 - smoothstep(165, 205, Math.abs(z))); }
+  // strand: a part egy íve, a víz széle előtt és mögött
+  beachAt(x, z) {
+    const dx = x - LAKE.x, dz = z - LAKE.z, d = Math.hypot(dx, dz);
+    let da = Math.atan2(dz, dx) - BEACH.a; da = Math.atan2(Math.sin(da), Math.cos(da));
+    return (1 - smoothstep(BEACH.half, BEACH.half + 0.16, Math.abs(da))) * smoothstep(LAKE.r - 26, LAKE.r - 14, d) * (1 - smoothstep(LAKE.r + 24, LAKE.r + 34, d));
+  }
   birchAt(x, z) { return 1 - smoothstep(REG.birch.r * 0.45, REG.birch.r, dist(x, z, REG.birch)); }
   rockyAt(x, z) { return 1 - smoothstep(REG.rocky.r * 0.35, REG.rocky.r, dist(x, z, REG.rocky)); }
   inLavender(x, z, m = 0) { return inRect(x, z, REG.lavender, m); }
@@ -155,6 +163,8 @@ export class World {
     h = lerp(Math.min(h, 1.2), h, smoothstep(LAKE.r + 25, LAKE.r + 90, dl0));
     const dl = dl0 + nD(x * 0.03, z * 0.03) * 7;
     h = lerp(-3.6, h, smoothstep(LAKE.r * 0.4, LAKE.r + 26, dl));
+    { const bm = this.beachAt(x, z); if (bm > 0) h = lerp(h, clamp(WATER + (dl0 - LAKE.r - 2) * 0.07 + nB(x * 0.05, z * 0.05) * 0.04, WATER - 2.6, 1.1), bm); }
+    h -= 7.5 * (1 - smoothstep(LAKE.r * 0.18, LAKE.r * 0.78, dl)); // a tó közepe mély (búvárkodás, delfinek); a partvonal nem változik
     // patakmeder
     const dk = this.creek.at(x, z);
     if (dk < 6) h -= 0.7 * (1 - smoothstep(1.3, 3.4, dk));
@@ -216,7 +226,9 @@ export class World {
     out.lerp(COL.forest, f * 0.75);
     out.lerp(COL.litter, f * this.autumnAt(x, z) * 0.45);
     if (h < WATER + 0.7) out.lerp(COL.sand, smoothstep(WATER + 0.7, WATER + 0.15, h));
-    if (h < WATER - 0.2) out.lerp(COL.mud, smoothstep(WATER - 0.2, WATER - 1.2, h));
+    const bch = this.beachAt(x, z); if (bch > 0) out.lerp(COL.beach, smoothstep(0, 0.5, bch) * (0.9 + 0.1 * n1));
+    if (h < WATER - 0.2) out.lerp(COL.bed, smoothstep(WATER - 0.2, WATER - 1.2, h) * (1 - bch * 0.5));
+    if (h < WATER - 3) out.lerp(COL.bedDeep, smoothstep(WATER - 3, WATER - 8, h) * 0.7);
     const dC = this.canyon.at(x, z);
     if (dC < 26) {
       out.lerp(COL.gravel, (1 - smoothstep(6, 11, dC)) * 0.45);
@@ -252,6 +264,7 @@ export class World {
       d *= 1 - this.forestAt(x, z) * 0.55;
       d *= smoothstep(1.8, 3.2, this.path.d[k]);
       d *= smoothstep(WATER + 0.25, WATER + 0.7, h);
+      d *= 1 - smoothstep(0.05, 0.4, this.beachAt(x, z));
       d *= 1 - smoothstep(0.45, 0.65, sl);
       d *= 1 - smoothstep(22, 28, h) * (dist(x, z, REG.ruin) < 30 ? 0 : 1);
       d *= smoothstep(1.8, 3.0, this.creek.d[k]);
@@ -311,8 +324,8 @@ export class World {
   // ---------- víz: tó, patak, medence, vízesés ----------
   waterMaterial(lake) {
     const u = {
-      uTime: this.waterUniforms.uTime, uSun: { value: SUN_DIR }, uDeep: { value: new THREE.Color('#1d4f6e') },
-      uShallow: { value: new THREE.Color(lake ? '#4f8f8c' : '#5fa3a0') }, uSky: { value: new THREE.Color('#b8d6ee') },
+      uTime: this.waterUniforms.uTime, uSun: { value: SUN_DIR }, uDeep: { value: new THREE.Color(lake ? '#1c6688' : '#1d4f6e') },
+      uShallow: { value: new THREE.Color(lake ? '#4cb2ad' : '#5fa3a0') }, uSky: { value: new THREE.Color('#b8d6ee') },
       uLake: { value: lake ? new THREE.Vector3(LAKE.x, LAKE.z, LAKE.r) : new THREE.Vector3(9999, 9999, 1) },
       uIce: { value: 0 }, uLight: this.waterLight || (this.waterLight = { value: new THREE.Color(1, 1, 1) }),
     };
@@ -337,7 +350,7 @@ export class World {
           col = mix(col, uSky, 0.12 + fr*0.75);
           float sp = pow(max(dot(reflect(-uSun, n), v), 0.0), 180.0);
           col += vec3(1.0,0.95,0.85)*sp*2.5*(1.0-uIce);
-          float a = clamp(0.62 + deep*0.3 + fr*0.3, 0.0, 0.97);
+          float a = uLake.x < 9000.0 ? clamp(0.3 + deep*0.3 + fr*0.5, 0.0, 0.93) : clamp(0.62 + deep*0.3 + fr*0.3, 0.0, 0.97); // a tó átlátszó: felülről belátni a mederre
           if (uIce > 0.0) { float cr = smoothstep(0.92, 1.0, abs(sin(p.x*0.9 + sin(p.y*0.37)*3.0))) * 0.25 + smoothstep(0.95, 1.0, abs(sin(p.y*1.3 + p.x*0.21))) * 0.2;
             vec3 ice = mix(vec3(0.72,0.83,0.9), vec3(0.93,0.96,0.99), smoothstep(uLake.z*0.95, uLake.z*0.6, dc)*0.5 + fr*0.4) - cr*0.15;
             col = mix(col, ice, uIce); a = mix(a, 0.96, uIce); }
@@ -490,7 +503,7 @@ export class World {
     const rnd = mulberry32(99);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const blocked = (x, z, r) => this.path.at(x, z) < 3.2 + r || this.inArena(x, z, 6) || this.inYard(x, z, 6) ||
-      dist(x, z, STABLE) < 18 || dist(x, z, HOUSE) < 16 || dist(x, z, LAKE) < LAKE.r + 4 || Math.abs(x) > HALF - 4 || Math.abs(z) > HALF - 4 ||
+      dist(x, z, STABLE) < 18 || dist(x, z, HOUSE) < 16 || dist(x, z, LAKE) < LAKE.r + 4 || this.beachAt(x, z) > 0.01 || Math.abs(x) > HALF - 4 || Math.abs(z) > HALF - 4 ||
       this.creek.at(x, z) < 4 + r || dist(x, z, this.pool) < 9 || this.inLavender(x, z, 4) || inRect(x, z, REG.farmYard, 6) || inRect(x, z, REG.garden, 4) || inRect(x, z, REG.orchard, 3);
     this.treeSpots = [];
     // ritkás erdő: a törzsek között mindig marad hely egy lónak

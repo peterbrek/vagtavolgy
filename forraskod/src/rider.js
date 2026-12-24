@@ -23,6 +23,10 @@ function ik2(L1, L2, y, z, bendForward) {
   return [t1, t2];
 }
 
+const SCUBA_YEL = new THREE.MeshStandardMaterial({ color: '#f2c21a', roughness: 0.35, metalness: 0.2 });
+const SCUBA_BLK = new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 0.5 });
+const SCUBA_GLASS = new THREE.MeshStandardMaterial({ color: '#9fd8ee', roughness: 0.1, metalness: 0.1, emissive: '#3a7a9a', emissiveIntensity: 0.25 });
+const FIN_MAT = new THREE.MeshStandardMaterial({ color: '#f2c21a', roughness: 0.4, side: THREE.DoubleSide });
 const SKATE_STEEL = new THREE.MeshStandardMaterial({ color: '#d8dde2', roughness: 0.25, metalness: 0.9 });
 const SKATE_BOOT = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.6 });
 export class Rider {
@@ -122,13 +126,30 @@ export class Rider {
       const tip = mesh(new THREE.CylinderGeometry(0.0175, 0.0175, 0.008, 10, 1, false, 0, Math.PI), SKATE_STEEL, sk, false); tip.rotation.set(0, 0, Math.PI / 2); tip.position.set(0, -0.075, 0.16);
       for (const z of [-0.03, 0.1]) { const st = mesh(new THREE.BoxGeometry(0.012, 0.04, 0.012), SKATE_STEEL, sk, false); st.position.set(0, -0.055, z); }
       const sole = mesh(new THREE.BoxGeometry(0.075, 0.025, 0.2), SKATE_BOOT, sk); sole.position.set(0, -0.045, 0.045);
-      this.legs.push({ s, plane, th, kn, ft });
+      // uszony (búvárkodáskor)
+      const fin = new THREE.Group(); fin.visible = false; ft.add(fin);
+      { const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute([-0.05, 0, -0.02, 0.05, 0, -0.02, 0.09, 0, 0.36, -0.05, 0, -0.02, 0.09, 0, 0.36, -0.09, 0, 0.36], 3)); g.computeVertexNormals();
+        const p = mesh(g, FIN_MAT, fin); p.position.set(0, -0.06, 0.06); const sh = mesh(new THREE.BoxGeometry(0.085, 0.05, 0.12), SCUBA_BLK, fin); sh.position.set(0, -0.045, 0.04); }
+      this.legs.push({ s, plane, th, kn, ft, fin });
     }
     { const sc = this.scarf = new THREE.Group(); sc.visible = false; this.torso.add(sc);
       const knit = std('#c8261f', 0.95);
       const ring = mesh(new THREE.TorusGeometry(0.068, 0.03, 8, 18), knit, sc); ring.rotation.x = Math.PI / 2 - 0.15; ring.position.set(0, 0.425, 0.0);
       const tail = mesh(new THREE.BoxGeometry(0.07, 0.24, 0.025), knit, sc); tail.position.set(0.045, 0.31, 0.085); tail.rotation.set(0.15, 0, 0.12); this.scarfTail = tail;
       for (const y of [0.22, 0.27, 0.32]) { const st = mesh(new THREE.BoxGeometry(0.072, 0.012, 0.027), std('#f6f2ea', 0.95), tail); st.position.set(0, y - 0.31, 0); } }
+    { const sc = this.scuba = []; const yel = SCUBA_YEL, blk = SCUBA_BLK;
+      const mk = new THREE.Group(); this.head.add(mk); sc.push(mk);
+      { const f = mesh(new THREE.BoxGeometry(0.15, 0.062, 0.035), blk, mk); f.position.set(0, 0.085, 0.085); const g = mesh(new THREE.BoxGeometry(0.128, 0.046, 0.01), SCUBA_GLASS, mk, false); g.position.set(0, 0.086, 0.104);
+        const st = new THREE.Mesh(new THREE.TorusGeometry(0.094, 0.009, 4, 18), blk); st.rotation.x = Math.PI / 2; st.position.set(0, 0.086, 0.0); st.scale.set(0.9, 1.08, 1); mk.add(st);
+        const mp = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.04, 8), blk, mk); mp.rotation.x = Math.PI / 2; mp.position.set(0, 0.025, 0.085);
+        const sn = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.2, 6), yel, mk); sn.position.set(0.075, 0.16, 0.0); }
+      const tk = new THREE.Group(); this.torso.add(tk); sc.push(tk);
+      { const c = mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.42, 14), yel, tk); c.position.set(0, 0.2, -0.17); const top = mesh(new THREE.SphereGeometry(0.068, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), yel, tk); top.position.set(0, 0.41, -0.17);
+        const v = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.06, 8), blk, tk); v.position.set(0, 0.47, -0.17);
+        for (const sx of [-1, 1]) { const b = mesh(new THREE.BoxGeometry(0.03, 0.02, 0.22), blk, tk); b.position.set(sx * 0.11, 0.3, -0.06); }
+        const hose = mesh(new THREE.TorusGeometry(0.12, 0.012, 5, 12, Math.PI * 0.9), blk, tk); hose.rotation.y = Math.PI / 2; hose.position.set(0.06, 0.45, -0.04); }
+      for (const o of sc) o.visible = false; }
     this.outfit = 'ride'; this.sph = 0; this.swph = 0;
     this.lean = 0.1; this.rise = 0; this.time = 0;
     this._v = new THREE.Vector3(); this._w = new THREE.Vector3(); this._h = new THREE.Vector3(); this._f = new THREE.Vector3(); this._d = new THREE.Vector3(); this._p = new THREE.Vector3(); this._k = new THREE.Vector3(); this._fe = new THREE.Vector3(); this._u = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._e = new THREE.Euler();
@@ -145,12 +166,14 @@ export class Rider {
     const M = this.m;
     if (!this._orig) this._orig = { jacket: M.jacket.color.clone(), breeches: M.breeches.color.clone(), boots: M.boots.color.clone(), glove: M.glove.color.clone(), cc: M.boots.clearcoat };
     const O = this._orig;
-    if (this.outfit === 'swim') { M.jacket.color.copy(O.jacket); M.breeches.color.copy(O.breeches); M.boots.color.copy(O.boots); M.glove.color.copy(O.glove); M.boots.clearcoat = O.cc; }
+    if (this.outfit === 'swim' || this.outfit === 'dive') { M.jacket.color.copy(O.jacket); M.breeches.color.copy(O.breeches); M.boots.color.copy(O.boots); M.glove.color.copy(O.glove); M.boots.clearcoat = O.cc; }
     else O.jacket.copy(M.jacket.color);
     this.outfit = k;
     for (const sk of this.skates) sk.visible = k === 'skate';
     this.scarf.visible = k === 'skate';
     if (k === 'swim') { M.jacket.color.set('#19a7b8'); M.breeches.color.copy(M.skin.color); M.boots.color.copy(M.skin.color); M.glove.color.copy(M.skin.color); M.boots.clearcoat = 0; }
+    if (k === 'dive') { M.jacket.color.set('#1d2a38'); M.breeches.color.set('#1d2a38'); M.boots.color.set('#1d2a38'); M.glove.color.set('#1d2a38'); M.boots.clearcoat = 0; }
+    for (const o of this.scuba) o.visible = k === 'dive'; for (const L of this.legs) L.fin.visible = k === 'dive';
     this.setHelmet(k === 'ride');
   }
   setHelmet(on) { this.helmetG.visible = on; this.hairTop.visible = !on; this.hairFringe.visible = !on; }
@@ -244,28 +267,23 @@ export class Rider {
       this.pony.rotation.x = 0.6 + v * 0.05;
       if (this.scarfTail) this.scarfTail.rotation.x = 0.15 + Math.min(1.1, v * 0.22) + Math.sin(this.time * 7) * 0.08;
     } else if (pose === 'swim') {
-      // mellúszás: a test vízszintesen (a gyökér döntését a játék adja), a fej a víz fölött
-      const k = Math.min(1, v / 1.2);
-      this.swph = (this.swph + dt * (0.35 + k * 0.55)) % 1;
-      const u = this.swph;
+      // gyorsúszás (a Monstervölgyből): a test hasra fordítva (a gyökér forgatását a játék adja), karok körbe, lábak csapkodnak
+      this.swph = (this.swph || 0) + dt * (0.35 + v * 0.32);
+      const ph = this.swph * TAU;
       this.pelvis.position.set(0, 0, 0);
-      this.torso.rotation.x = 0; this.head.rotation.x = -0.9 * (0.4 + 0.6 * k) - 0.2;
-      // karok: húzás oldalra-hátra (u<0.45), majd előrenyújtás
-      const pull = u < 0.45 ? u / 0.45 : 0, rec = u >= 0.45 ? (u - 0.45) / 0.55 : 0;
-      this.arms.forEach((A) => {
-        let upx, pz, fo;
-        if (u < 0.45) { upx = lerp(-2.85, -1.55, smoothstep(0, 1, pull)); pz = A.s * 0.95 * Math.sin(Math.PI * pull); fo = -0.4 - 0.8 * Math.sin(Math.PI * pull); }
-        else { upx = lerp(-1.55, -2.85, smoothstep(0, 1, rec)); pz = A.s * 0.12; fo = -1.2 * (1 - smoothstep(0.3, 1, rec)) - 0.05; }
-        A.plane.rotation.set(0, 0, pz * k + A.s * 0.35 * (1 - k)); A.up.rotation.set(lerp(-0.9, upx, k), 0, 0); A.fo.rotation.set(lerp(-0.6, fo, k), 0, 0);
-      });
-      // lábak: békatempó (behúzás, majd terpesz és zárás)
-      const kick = u >= 0.45 ? Math.sin(Math.PI * Math.min(1, (u - 0.45) / 0.35)) : 0, spread = u >= 0.62 ? Math.sin(Math.PI * Math.min(1, (u - 0.62) / 0.38)) : 0;
-      this.legs.forEach((L) => {
-        const H = this._h.set(L.s * 0.11, hipY, 0);
-        const F = this._f.set(L.s * (0.12 + 0.22 * spread * k), hipY - 0.82 + 0.38 * kick * k, -0.22 * kick * k + 0.02);
-        this.legTo(L, H, F, this._v.set(L.s * 0.3, 0, -1), 0);
-      });
+      this.torso.rotation.set(0, Math.sin(ph) * 0.3, 0); this.head.rotation.set(-0.85, -Math.sin(ph) * 0.2, 0);
+      this.arms.forEach((A, i) => { const a = (ph + i * Math.PI) % TAU; A.plane.rotation.set(0, 0, A.s * (0.12 + 0.2 * Math.max(0, Math.sin(a)))); A.up.rotation.set(a - Math.PI, 0, 0); A.fo.rotation.set(a < Math.PI ? -0.25 : -0.9, 0, 0); });
+      this.legs.forEach((L, i) => { const H = this._h.set(L.s * 0.11, hipY, 0); const F = this._f.set(L.s * 0.12, hipY - 0.8, Math.sin(ph * 3 + i * Math.PI) * 0.14 - 0.05); this.legTo(L, H, F, this._v.set(L.s * 0.05, 0, 1), 0.9); });
       this.pony.rotation.x = 1.2;
+    } else if (pose === 'dive') {
+      // búvárúszás: karok a test mellett, uszonyos lábtempó (a gyökér forgatását a játék adja)
+      this.dvph = (this.dvph || 0) + dt * (0.35 + v * 0.35);
+      const ph = this.dvph * TAU, idle = 1 - smoothstep(0.1, 0.6, v);
+      this.pelvis.position.set(0, 0, 0);
+      this.torso.rotation.set(0, Math.sin(ph) * 0.05, 0); this.head.rotation.set(-0.9, 0, 0);
+      this.arms.forEach((A) => { const scull = Math.sin(this.time * 2.2 + A.s) * 0.35 * idle; A.plane.rotation.set(0, 0, A.s * (0.14 + 0.25 * idle)); A.up.rotation.set(0.12 - 0.5 * idle + scull, 0, 0); A.fo.rotation.set(-0.15 - 0.5 * idle, 0, 0); });
+      this.legs.forEach((L, i) => { const H = this._h.set(L.s * 0.1, hipY, 0); const F = this._f.set(L.s * 0.1, hipY - 0.8, Math.sin(ph + i * Math.PI) * (0.2 - 0.1 * idle) - 0.04); this.legTo(L, H, F, this._v.set(L.s * 0.04, 0, 1), 1.2); });
+      this.pony.rotation.x = 1.3;
     } else if (pose === 'lie') {
       this.pelvis.position.set(0, 0, 0); this.head.rotation.x = 0.12;
       this.legs.forEach((L) => { const H = this._h.set(L.s * 0.11, hipY, 0); const F = this._f.set(L.s * 0.13, hipY - 0.82, 0.02); this.legTo(L, H, F, this._v.set(0, 0, 1), -1.1); });

@@ -58,6 +58,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 #btnGallop{width:70px;height:70px;font-size:13px;background:radial-gradient(circle at 35% 30%,#6aa3e8,#2e5b8f);grid-column:2;grid-row:2}
 #btnGallop.on,#btnJump.on{transform:translateY(3px) scale(.96);filter:brightness(1.12)}
 #btnGallop.dis{filter:grayscale(1) brightness(.85)}
+#rbtns #btnUp,#rbtns #btnDown{display:none;width:74px;height:60px;border-radius:22px;font-size:15px;background:radial-gradient(circle at 35% 30%,#56d8e4,#1d7f9c)}
+#btnUp{grid-column:2;grid-row:1}#btnDown{grid-column:2;grid-row:2}
+#btnUp.on,#btnDown.on{transform:translateY(3px) scale(.96);filter:brightness(1.12)}
+body.dive #hud.foot #btnUp,body.dive #hud.foot #btnDown{display:block}
 #energy{grid-column:2;grid-row:1;width:70px;text-align:center;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 #energy b{display:block;height:8px;border-radius:5px;background:rgba(0,0,0,.25);overflow:hidden;margin-top:2px;border:1px solid rgba(255,255,255,.6)}
 #energy s{display:block;height:100%;background:#ffd34d;width:100%}
@@ -177,6 +181,8 @@ label.l{display:block;text-align:left;font-weight:800;font-size:13px;color:#555;
     <div id="energy">Energia<b><s></s></b></div>
     <button id="btnGallop">Galopp</button>
     <button id="btnJump">Ugrás</button>
+    <button id="btnUp">▲ Fel</button>
+    <button id="btnDown">▼ Le</button>
   </div>
 </div>
 

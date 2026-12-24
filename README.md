@@ -8,7 +8,7 @@ Az app egyetlen statikus weboldal. Nincs szükség szerverre, fiókra vagy telep
 
 - **Szabad lovaglás** egy kb. 1000 × 1000 méteres völgyben, körbefutó ösvénnyel. Tájak:
   - **Szurdok** homokkő sziklafalakkal, a falon lezúduló **vízeséssel** és medencével, ahonnan **patak** fut le a tóba (gázlóval).
-  - **Tó** kacsákkal, a partján **nyírfás**.
+  - **Tó** kacsákkal, a partján **nyírfás**. A tó vize átlátszó, a közepe kb. 10 méter mély; a víz alatt színes halak, korallok és delfinek élnek, az északkeleti parton pedig **strand** van stéggel.
   - **Tanya** házzal, csűrrel, kúttal, **almáskerttel**, **veteményessel** és **birkakarámmal**, mellette **levendulamező** pillangókkal.
   - **Várrom** egy dombtetőn, toronnyal és zászlóval.
   - **Őszi erdő** narancs és vörös lombbal, nagy **fenyves** és **lombos erdő** őzekkel, **sziklás fennsík**. Az erdők ritkásak, a fenyők alsó ágai lovasmagasság fölött kezdődnek, és a ló magától kikerüli a fatörzseket.
@@ -20,7 +20,11 @@ Az app egyetlen statikus weboldal. Nincs szükség szerverre, fiókra vagy telep
 - **Ház az istálló mellett:** nappali kanapéval, tévével és **kandallóval** (ősszel és télen ég benne a tűz, és füstöl a kőkémény), konyha hűtővel és étkezőasztallal, fürdőszoba káddal, hálószoba franciaággyal. Az ajtón egyszerűen be lehet sétálni, bent is a lovas mögül látsz, mint kint. Leülhetsz a kanapéra, megfürödhetsz, lefekhetsz az ágyba és **reggelig alhatsz** (a boxban álló lovak éjjel szénát és vizet kapnak). A hűtőből naponta alma és répa jár a lovaknak.
 - **Napszakok:** reggel, nappal, este, éjszaka (csillagok, hold, világító ablakok és lámpák), vagy folyamatosan telő idő (1 perc = 1 óra).
 - **Évszakok:** tavasz (friss zöld, virágzó almafák), nyár, ősz (színes lomb, hulló levelek), tél (hó, csupasz fák, havas fenyők és tetők, befagyott tó, hóesés). Induláskor a játék mindig a naptár szerinti évszakkal indul (december–február tél, március–május tavasz, június–augusztus nyár, szeptember–november ősz); a menüben át lehet váltani, a következő indításkor újra a naptár dönt.
-- **Korcsolyázás és úszás a tavon:** télen a befagyott tóra gyalog rásétálva a lovas korcsolyát húz (sál is kerül rá), és siklani lehet a jégen: van lendület, a kanyarokban ívesen fordul, visszafelé húzva fékez, a **Gyorsan** gombbal erősebben rúg el. Nyáron be lehet sétálni a tóba, mélyebb vízben fürdőruhában úszni kezd (mellúszás, megállva taposás), a partra kiérve visszaöltözik. Lóval a jégre nem lehet, a vezetett ló a parton vár. Tavasszal és ősszel túl hideg a víz az úszáshoz. Közben a vadlovak is a parton várnak.
+- **Korcsolyázás és úszás a tavon:** télen a befagyott tóra gyalog rásétálva a lovas korcsolyát húz (sál is kerül rá), és siklani lehet a jégen: van lendület, a kanyarokban ívesen fordul, visszafelé húzva fékez, a **Gyorsan** gombbal erősebben rúg el. Tavasztól őszig be lehet sétálni a tóba: a sekély vízben a lovas lassabban gázol, a mélyebb vízben fürdőruhában **gyorsúszásban** úszik (a Monstervölgyhöz hasonlóan: karcsapásonként csobbanás, a feje kint van a vízből), a partra kiérve visszaöltözik. Lóval a jégre nem lehet, a vezetett ló a parton vár, és közben a vadlovak is a parton várnak.
+- **Búvárkodás:** a tó közepén, ahol már elég mély a víz, megjelenik a **▲ Fel / ▼ Le** gomb, és a ▼ Le gombbal a lovas lebukik: búvárruhát, maszkot, sárga palackot és uszonyt kap. A víz alatt arra úszik, amerre az ujjad húzod, a ▲ / ▼ gombbal emelkedik és merül, a kijelzőn látszik, milyen mélyen van, és néhány másodpercenként buborékokat ereget. A víz alatt kékeszöld a világ, a fenéken hullámzó fényminta játszik, fölfelé világos a vízfelszín. A ▲ Fel gombbal a felszínre jutva újra úszik.
+- **Élet a tóban:** bohóchalak a tengerirózsák csápjai fölött (ha közel úszol, elbújnak a csápok közé), csikóhalak lebegnek a korallok és a hínár között, rajokban úsznak a kék és sárga doktorhalak, a csíkos skalárok, a neonhalak és a papagájhalak, és kitérnek a búvár elől. A strand előtti lejtőn korallkert van (ágas és agykorallok, csőszivacsok, legyezőkorallok), a homokon tengeri csillagok, mélyebben kövek és magas hínár.
+- **Delfinek:** három delfin (köztük egy kisebb borjú) úszik körbe a tó mély részén, és időnként egymás után kiugrik a vízből, néha pörögve, nagy csobbanással és füttyögéssel. Ha úszol, közelebb jönnek; ha lemerülsz, odaúsznak hozzád, és körbeúsznak (kattogó hangjukat is hallani). Télen a jég alatt maradnak.
+- **Strand** a tó északkeleti partján: homok, öt csíkos napernyő nyugágyakkal, törölközők, homokvár, ringó úszógumi, bójasor, vízimentő-torony, három öltözőkabin és STRAND tábla. A **strandlabdát** gyalog és lóval is el lehet rúgni (pattog a homokon, úszik a vízen). A hosszú fa **stégre** gyalog fel lehet sétálni (lóval és kocsival nem), a végéről vagy a széléről nagy csobbanással a vízbe lehet ugrani, és a végén lévő **létrán** úszva vissza lehet mászni. Télen csak a stég, a torony, a kabinok és a tábla marad kint.
 - **Karácsony télen:** az aranypatkók helyén becsomagolt **ajándékok** várnak (40 darab, külön gyűjthetők, csengettyűszóval), az udvaron nagy feldíszített fenyő ajándékokkal és fényfüzérrel, hóember, fényfüzér az istálló előtetőjén és a ház ereszén, koszorúk a boksz-ajtókon, a kupolán és a bejárati ajtón. A nappaliban karácsonyfa gömbökkel, girlanddal, csillaggal és ajándékokkal, a kandallón **harisnyák**, fenyőfüzér és gyertyák. A címlapon: „Boldog karácsonyt!”.
 - **Négy járásmód:** lépés, ügetés, vágta és galopp, mindegyik saját lábmozgással. A lovas ügetésben könnyít, galoppban előrehajol.
 - **Ugratás:** 8 akadályos díjugrató pálya és 10 akadályos **terepugrató pálya**, időméréssel és hibapontokkal. Az ösvény mentén a tájhoz illő akadályok: farönk, sövény, kőfal, korlát, tyúkól, hordók, szalmabála-fal, kapu, sziklafal, az erdőkben kidőlt fák.
@@ -43,14 +47,16 @@ Az app egyetlen statikus weboldal. Nincs szükség szerverre, fiókra vagy telep
 | Itatás | Sétálj be a tóba, a patakba vagy a vízesés medencéjébe, és nyomd meg az **Itatás** gombot. |
 | Vadló etetése | Ha van almád, és egy vadló mellett állsz, megjelenik az **Almát adok** gomb. |
 | Leszállás | Állj meg, és nyomd meg alul a **Leszállok** gombot. Gyalog a kék gomb **Futás**. |
-| Korcsolya, úszás | Gyalog sétálj rá a befagyott tóra (télen), vagy sétálj be a tóba (nyáron). Húzd az ujjad arra, amerre siklanál vagy úsznál; korcsolyán visszafelé húzva fékezel. |
+| Korcsolya, úszás | Gyalog sétálj rá a befagyott tóra (télen), vagy sétálj be a tóba (tavasztól őszig). Húzd az ujjad arra, amerre siklanál vagy úsznál; korcsolyán visszafelé húzva fékezel. |
+| Búvárkodás | Úszás közben a mély vízben **▼ Le**: lemerülés búvárruhában. A víz alatt húzd az ujjad arra, amerre úsznál; **▲ Fel** / **▼ Le**: emelkedés és merülés. Gépen: szóköz = Fel, C = Le. |
+| Stég | Gyalog sétálj fel rá a homokról, és sétálj le a végéről: beugrasz a vízbe. Visszafelé úszd a létrának a stég végén. |
 | Felszállás, vezetés | Állj a lovad mellé: **Felszállok** (ha nyereg és kantár van rajta) vagy **Vezetem**. |
 | Ló a boxba | Lovon vagy vezetve az istálló előtt: **Boxba**. A kikötőnél: **Kikötöm** (gondozás). |
 | Másik ló | Gondozásnál a **Lovak** fülön: **Kihozom**, vagy **＋ Új ló** (legfeljebb 6). |
 | Lószállító | Vezesd a lovat a lószállító mögé, és nyomd meg a **Beteszem a lószállítóba** gombot. Kivenni a lószállító mögött állva a **Kiveszem** gombbal lehet. |
 | Kocsi | A sofőrajtó mellett: **Beülök a kocsiba**. Húzd az ujjad arra, amerre menni szeretnél (lefelé húzva tolat), a bal oldali gomb a **Duda**. Megállva: **Kiszállok**. |
 | Ház | Gyalog sétálj be az ajtón, bent ugyanúgy jársz, mint kint. A bútorok mellett: **Leülök**, **Lefekszem**, **Fürdés**, **Hűtő**. |
-| Napszak, évszak | Menü (☰): a 🌗 és az évszak gomb váltogat. A menüből haza is lehet ugrani a házhoz. |
+| Napszak, évszak | Menü (☰): a 🌗 és az évszak gomb váltogat. A menüből haza is lehet ugrani a házhoz, a **Strand és tó** gombbal pedig a strandra (télen: a befagyott tóhoz). |
 
 ## Díjugratás és terepugratás
 
