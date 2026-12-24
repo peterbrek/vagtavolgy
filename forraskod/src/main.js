@@ -612,7 +612,7 @@ function footUpdate(dt) {
   // a tavon: télen korcsolya, nyáron úszás
   if (R.mode === 'foot') {
     if (R.fall) return fallUpdate(dt);
-    const ice = onIce(R.x, R.z), depth = lakeDepth(R.x, R.z);
+    const ice = onIce(R.x, R.z) && !R.pier, depth = lakeDepth(R.x, R.z);
     if (ice && !R.skate) { R.skate = true; R.vx = Math.sin(R.yaw) * R.v; R.vz = Math.cos(R.yaw) * R.v; rider.setOutfit('skate'); leaveShoreWithHorse(); msgOnce('skate', 'Korcsolyázz! ⛸️ Húzd az ujjad arra, amerre siklanál; visszafelé húzva megállsz.', 120); }
     else if (!ice && R.skate) { R.skate = false; R.v = Math.min(R.v, 2.2); rider.setOutfit('ride'); }
     const swimNow = R.dive || (S.season !== 'tel' && !R.pier && depth > (R.swim ? 0.85 : 1.0));
@@ -620,6 +620,7 @@ function footUpdate(dt) {
     else if (!swimNow && R.swim) R.swim = false;
     if (!R.swim && (rider.outfit === 'swim' || rider.outfit === 'dive') && depth < 0.25 && !R.pier) rider.setOutfit('ride');
     if (!R.skate && !R.swim && !R.pier) R.shore = { x: R.x, z: R.z };
+    if (!R.pier && !R.swim && !R.skate && beach.onPier(R.x, R.z)) { if (beach.pier.deckY - world.heightAt(R.x, R.z) < 1.1) R.pier = true; else { const o = beach.outSide(R.x, R.z); R.x = o.x; R.z = o.z; } }
     diveUI();
     if (R.skate) return skateUpdate(dt, m, jx, jy, run);
     if (R.swim && !R.dive && (input.down || input.keys.KeyC) && depth > DIVE_MIN) startDive();
@@ -647,7 +648,7 @@ function footUpdate(dt) {
     if (R.pier && !onP) {
       if (beach.pierT(nx, nz) < 0.4) R.pier = false;
       else { R.pier = false; R.fall = { y: beach.pier.deckY, vy: 2.6, h: Math.max(R.v, 1.8) }; leaveShoreWithHorse(); msgOnce('jumped', 'Hoppá! Beugrottál a vízbe! 🤸', 30); return; }
-    } else if (!R.pier && onP) { if (beach.pier.deckY - hN < 0.7) R.pier = true; else { nx = R.x; nz = R.z; } }
+    } else if (!R.pier && onP) { if (beach.pier.deckY - hN < 1.1) R.pier = true; else { nx = R.x; nz = R.z; msgOnce('pierUp', 'Itt túl magas a stég. A homok felől menj fel rá, vagy úszva a létrán a végén! 🪜', 20); } }
   }
   if (!R.pier && ((dN > 0.45 && !iceN && !swimOK) || (steep > 1.4 && !iceN)) || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18) {
     nx = R.x; nz = R.z;
@@ -681,6 +682,8 @@ function skateUpdate(dt, m, jx, jy, run) {
   if (!push && sp > 0.6 && !R.braking) R.yaw = dampAngle(R.yaw, nh, 2, dt);
   let nx = R.x + R.vx * dt, nz = R.z + R.vz * dt;
   if (Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18) { nx = R.x; nz = R.z; R.vx = R.vz = 0; }
+  // a jégről a stéghez érve fellép rá (a stégen nincs korcsolya)
+  if (beach.onPier(nx, nz)) { R.skate = false; R.pier = true; R.x = nx; R.z = nz; R.v = Math.min(R.v, 1.5); R.vx = R.vz = 0; rider.setOutfit('ride'); return; }
   const p = { x: nx, z: nz }; world.resolve(p, 0.27, 0, 'foot'); pushFromHorses(p, 0.3, -1);
   if (Math.hypot(p.x - nx, p.z - nz) > 1e-3) { R.vx *= 0.3; R.vz *= 0.3; }
   R.px = R.x; R.pz = R.z; R.x = p.x; R.z = p.z;
@@ -719,7 +722,7 @@ function climbPier() {
 function fallUpdate(dt) {
   const F = R.fall; F.vy -= 13 * dt; F.y += F.vy * dt;
   let nx = R.x + Math.sin(R.yaw) * F.h * dt, nz = R.z + Math.cos(R.yaw) * F.h * dt;
-  if (beach.onPier(nx, nz, -0.3) && F.y < beach.pier.deckY + 0.3) { nx = R.x; nz = R.z; } // ne essen vissza a stég alá
+  if (beach.onPier(nx, nz, 0) && F.y < beach.pier.deckY - 0.05) { nx = R.x; nz = R.z; } // ne essen a stég alá
   R.x = nx; R.z = nz;
   const d = lakeDepth(R.x, R.z), floor = d > 1.0 && S.season !== 'tel' ? WATER - 1.0 : Math.max(world.heightAt(R.x, R.z), onIce(R.x, R.z) ? WATER + 0.03 : -99);
   if (F.y <= floor) { R.fall = null; R.v = F.h * 0.3; if (d > 0.2) splashFx(R.x, R.z, d > 1 ? 1.3 : 0.6); else if (sound.ctx) sound.thud(); }

@@ -139,6 +139,8 @@ export class Beach {
   }
   // gyalog a stégen: rajta áll-e (a széle 15 cm-rel beljebb)
   onPier(x, z, m = 0.15) { const P = this.pier, dx = x - P.S.x, dz = z - P.S.z, t = dx * P.A.x + dz * P.A.z, l = dx * P.B.x + dz * P.B.z; return t > -0.1 && t < P.L + 0.02 && Math.abs(l) < P.W / 2 - m; }
+  // a stég mellé (a közelebbi oldalra), ha valaki alá került
+  outSide(x, z) { const P = this.pier, dx = x - P.S.x, dz = z - P.S.z, t = dx * P.A.x + dz * P.A.z, l = dx * P.B.x + dz * P.B.z, l2 = (l < 0 ? -1 : 1) * (P.W / 2 + 0.35); return { x: P.S.x + P.A.x * t + P.B.x * l2, z: P.S.z + P.A.z * t + P.B.z * l2 }; }
   pierT(x, z) { const P = this.pier; return (x - P.S.x) * P.A.x + (z - P.S.z) * P.A.z; }
   // az úszó nem úszik át a stég oszlopain
   pushSwimmer(p) { const P = this.pier, dx = p.x - P.S.x, dz = p.z - P.S.z, t = dx * P.A.x + dz * P.A.z, l = dx * P.B.x + dz * P.B.z;
