@@ -6,7 +6,7 @@ Az app egyetlen statikus weboldal. Nincs szükség szerverre, fiókra vagy telep
 
 ## Mi van benne
 
-- **Szabad lovaglás** egy kb. 1000 × 1000 méteres völgyben, körbefutó ösvénnyel. Tájak:
+- **Szabad lovaglás** egy kb. 1000 × 1000 méteres völgyben, körbefutó ösvénnyel. A völgyet alacsony, lankás dombok szegélyezik, a gerincükről messzire ellátni a túloldali rétekre és a távoli, párás dombvonulatokra. Tájak:
   - **Szurdok** homokkő sziklafalakkal, a falon lezúduló **vízeséssel** és medencével, ahonnan **patak** fut le a tóba (gázlóval).
   - **Tó** kacsákkal, a partján **nyírfás**. A tó vize átlátszó, a közepe kb. 10 méter mély; a víz alatt színes halak, korallok és delfinek élnek, az északkeleti parton pedig **strand** van stéggel.
   - **Tanya** házzal, csűrrel, kúttal, **almáskerttel**, **veteményessel** és **birkakarámmal**, mellette **levendulamező** pillangókkal.
@@ -31,7 +31,7 @@ Az app egyetlen statikus weboldal. Nincs szükség szerverre, fiókra vagy telep
 - **Gondozás az istállónál:** széna, víz, zab, alma, répa, csutakolás (ujjal kell húzni a lovon), patakaparás, simogatás.
 - **Felszerelés:** nyereg, kantár, nyeregalátét, fásli és takaró, többféle színben.
 - **Kinézet:** a ló neve és szőrszíne (pej, sárga, fekete, szürke, almásszürke, palomino, tarka), hóka, fehér zokni, valamint a lovas kabátja, sisakja és haja.
-- **Grafika:** természetes, élethű színek és fények. Délben kék ég és semleges napfény, reggel és este melegebb, alacsony napfény és hosszú árnyékok, alkonyatkor a nap felől világosabb láthatár, éjjel hideg holdfény. A fű, a lombok, a talaj, a víz, a cserép és a deszkafal színe a valódi anyagokét követi, a távoli hegyeket halvány kékes pára veszi körül, az égen puha gomolyfelhők vannak. Kidolgozott, textúrázott modellek: fényes szőrű ló szálas sörénnyel és farokkal, részletes lovas, lombos és tűlevelű fák, textúrázott talaj, fű, víz, zsindelyes tetők. Épületek: favázas ház cserépsoros tetővel, füstölgő kéménnyel, futórózsával és léckerítéses virágágyásokkal; vörösre festett istálló kupolával és lovas szélkakassal; zászlófüzérek az udvaron és a díjugrató pályánál.
+- **Grafika:** természetes, élethű színek és fények. Délben kék ég és semleges napfény, reggel és este melegebb, alacsony napfény és hosszú árnyékok, alkonyatkor a nap felől világosabb láthatár, éjjel hideg holdfény. A fű, a lombok, a talaj, a víz, a cserép és a deszkafal színe a valódi anyagokét követi, a távoli dombokat halvány kékes pára veszi körül, az égen puha gomolyfelhők vannak. Kidolgozott, textúrázott modellek: fényes szőrű ló szálas sörénnyel és farokkal, részletes lovas, lombos és tűlevelű fák, textúrázott talaj, fű, víz, zsindelyes tetők. Épületek: favázas ház cserépsoros tetővel, füstölgő kéménnyel, futórózsával és léckerítéses virágágyásokkal; vörösre festett istálló kupolával és lovas szélkakassal; zászlófüzérek az udvaron és a díjugrató pályánál.
 - **Gyűjtenivalók:** 40 aranypatkó (télen helyettük 40 ajándék; darabja 5 érme), 6 féle ritka virág (pipacs, búzavirág, harangvirág, gyöngyvirág, havasi gyopár, tavirózsa, mindből 3), 12 felfedezhető hely (darabja 10 érme), valamint alma az almáskertben és répa a veteményesben. Az alma és a répa újranő, a lovad megeheti, egy almával pedig vadló barátot szerezhetsz.
 - **Gyűjtemény** a menüben: patkók, ajándékok, virágok, felfedezések, készlet és vadló barátok.
 

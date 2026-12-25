@@ -137,7 +137,7 @@ function init() {
   renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 1200);
+  camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 4000);
   const q = (S && S.quality) || (isTouch ? 'normal' : 'szep');
   world = new World(scene, q);
   scene.fog = new THREE.Fog(world.horizon, 80, 440);
@@ -558,7 +558,8 @@ function rideUpdate(dt) {
   const hN = world.heightAt(nx, nz);
   const steep = (hN - hC) / Math.max(R.v * dt, 1e-3);
   const iceN = onIce(nx, nz), lakeN = inLake(nx, nz);
-  if (hN < WATER - 1.25 || iceN || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18 || (steep > 1.05 && R.v > 0.1)) {
+  if (Math.abs(nx) > EDGE || Math.abs(nz) > EDGE) { [nx, nz] = atEdge(nx, nz); R.v = Math.min(R.v, Math.hypot(nx - R.x, nz - R.z) / Math.max(dt, 1e-3) + 0.8); }
+  if (hN < WATER - 1.25 || iceN || (steep > 1.05 && R.v > 0.1)) {
     nx = R.x; nz = R.z; if (!R.jump.active) R.v *= 0.3;
     if (iceN) msgOnce('iceride', 'A befagyott tóra lóval nem lehet. Szállj le, és korcsolyázz! ⛸️', 12);
     else if (hN < WATER - 1.25) msgOnce('deep', lakeN && S.season === 'nyar' ? 'Lóval itt már túl mély. Szállj le, és ússz egyet! 🏊' : 'Ott már túl mély a víz!');
@@ -659,7 +660,8 @@ function footUpdate(dt) {
       else { R.pier = false; R.fall = { y: beach.pier.deckY, vy: 2.6, h: Math.max(R.v, 1.8) }; leaveShoreWithHorse(); msgOnce('jumped', 'Hoppá! Beugrottál a vízbe! 🤸', 30); return; }
     } else if (!R.pier && onP) { if (beach.pier.deckY - hN < 1.1) R.pier = true; else { nx = R.x; nz = R.z; msgOnce('pierUp', 'Itt túl magas a stég. A homok felől menj fel rá, vagy úszva a létrán a végén! 🪜', 20); } }
   }
-  if (!R.pier && ((dN > 0.45 && !iceN && !swimOK) || (steep > 1.4 && !iceN)) || Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18) {
+  if (Math.abs(nx) > EDGE || Math.abs(nz) > EDGE) [nx, nz] = atEdge(nx, nz);
+  if (!R.pier && ((dN > 0.45 && !iceN && !swimOK) || (steep > 1.4 && !iceN))) {
     nx = R.x; nz = R.z;
     if (dN > 0.45 && !iceN) msgOnce('deep', 'Ott már túl mély a víz!', 10);
   }
@@ -672,6 +674,9 @@ function footUpdate(dt) {
   if (R.v > 0.4 && step !== R.lastStep) { R.lastStep = step; if (sound.ctx) sound.hoof(R.mode === 'house' ? 'hard' : surfaceAt(R.x, R.z), 0.6, 0.25); }
 }
 
+// a völgy széle: nem fal, hanem a dombgerinc; onnan már csak kilátni, a mozgás a gerinc mentén siklik tovább
+const EDGE = HALF - 8;
+function atEdge(x, z) { msgOnce('edge', 'Idáig tart a völgy, de nézd, milyen messzire ellátni! 🏞️', 25); return [clamp(x, -EDGE, EDGE), clamp(z, -EDGE, EDGE)]; }
 // ha a lovat vezetted, a parton marad
 function leaveShoreWithHorse() { if (R.lead >= 0) { const d = S.horses[R.lead]; stopLead(); toast(`${d.name} a parton vár rád. 🐴`); } }
 const joyYaw = (jx, jy) => { const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), rx = -Math.cos(cam.yaw), rz = Math.sin(cam.yaw); return input.absYaw != null ? input.absYaw : Math.atan2(fx * jy + rx * jx, fz * jy + rz * jx); };
@@ -690,7 +695,7 @@ function skateUpdate(dt, m, jx, jy, run) {
   R.vx = Math.sin(nh) * sp; R.vz = Math.cos(nh) * sp; R.v = sp; R.skPush = push;
   if (!push && sp > 0.6 && !R.braking) R.yaw = dampAngle(R.yaw, nh, 2, dt);
   let nx = R.x + R.vx * dt, nz = R.z + R.vz * dt;
-  if (Math.abs(nx) > HALF - 18 || Math.abs(nz) > HALF - 18) { nx = R.x; nz = R.z; R.vx = R.vz = 0; }
+  if (Math.abs(nx) > EDGE || Math.abs(nz) > EDGE) { nx = R.x; nz = R.z; R.vx = R.vz = 0; }
   // a jégről a stéghez érve fellép rá (a stégen nincs korcsolya)
   if (beach.onPier(nx, nz)) { R.skate = false; R.pier = true; R.x = nx; R.z = nz; R.v = Math.min(R.v, 1.5); R.vx = R.vz = 0; rider.setOutfit('ride'); return; }
   const p = { x: nx, z: nz }; world.resolve(p, 0.27, 0, 'foot'); pushFromHorses(p, 0.3, -1);
@@ -780,6 +785,7 @@ function driveUpdate(dt) {
   const res = rig.step(dt, vt, st, (p, r) => pushFromHorses(p, r, -1));
   if (res.msg === 'deep') msgOnce('cdeep', 'Ott túl mély a víz a kocsinak!');
   else if (res.msg === 'steep') msgOnce('csteep', 'Arra túl meredek a kocsinak.');
+  else if (res.msg === 'edge') msgOnce('edge', 'Idáig tart a völgy, de nézd, milyen messzire ellátni! 🏞️', 25);
   else if (res.msg === 'trailer') msgOnce('ctrl', 'A lószállító beakadt. Tolass egy kicsit, vagy kanyarodj másfelé!', 6);
   if (res.bump) { sound.thud(); cam.shake = 0.15; }
   const c = rig.center(); R.px = R.x; R.pz = R.z; R.x = c.x; R.z = c.z; R.yaw = rig.yaw; R.v = Math.abs(rig.v);
@@ -1530,6 +1536,7 @@ function drawMini() {
   const c = $('mini'), ctx = c.getContext('2d'), W = c.width;
   ctx.save(); ctx.clearRect(0, 0, W, W); ctx.beginPath(); ctx.arc(W / 2, W / 2, W / 2, 0, TAU); ctx.clip();
   const view = 190, sc = mapCanvas.width / SIZE, k = W / view;
+  ctx.fillStyle = '#626d43'; ctx.fillRect(0, 0, W, W); // a völgyön túl is rét
   ctx.drawImage(mapCanvas, (R.x + HALF) * sc - view / 2 * sc, (R.z + HALF) * sc - view / 2 * sc, view * sc, view * sc, 0, 0, W, W);
   const toS = (x, z) => [W / 2 + (x - R.x) * k, W / 2 + (z - R.z) * k];
   const edge = (x, z, col, r) => { let [sx, sy] = toS(x, z); const dx = sx - W / 2, dy = sy - W / 2, d = Math.hypot(dx, dy); if (d > W / 2 - 10) { sx = W / 2 + dx / d * (W / 2 - 10); sy = W / 2 + dy / d * (W / 2 - 10); } ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); };

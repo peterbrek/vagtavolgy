@@ -251,7 +251,7 @@ export class Rig {
     const steep = (hN - hO) / Math.max(Math.abs(this.v) * dt, 1e-3);
     if (WATER - hN > 0.55 || Math.abs(pr.x) > HALF - 16 || Math.abs(pr.z) > HALF - 16 || steep > 0.85) {
       Object.assign(this, old); this.v = 0;
-      res.msg = WATER - hN > 0.55 ? 'deep' : 'steep'; return res;
+      res.msg = WATER - hN > 0.55 ? 'deep' : Math.max(Math.abs(pr.x), Math.abs(pr.z)) > HALF - 16 ? 'edge' : 'steep'; return res;
     }
     // a pickup ütközése (három kör a hossza mentén)
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), p = { x: 0, z: 0 };

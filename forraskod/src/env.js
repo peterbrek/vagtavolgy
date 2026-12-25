@@ -150,7 +150,7 @@ export class Env {
     if (kind === 'ground') frag = `{ vec3 c = diffuseColor.rgb; float gr = clamp((c.g - max(c.r, c.b)) * 14.0, 0.0, 1.0);
         c = mix(c, c * uGrassTint, gr);
         float n = sin(vSWP.x * 0.37 + sin(vSWP.z * 0.21) * 2.0) * sin(vSWP.z * 0.41 + vSWP.x * 0.13);
-        c = mix(c, vec3(0.86, 0.89, 0.94), uSnow * smoothstep(0.72, 0.9, vSNy) * (0.9 + 0.1 * n));
+        c = mix(c, vec3(0.86, 0.89, 0.94), uSnow * smoothstep(0.72, 0.9, vSNy) * (0.9 + 0.1 * n) * mix(0.4, 1.0, smoothstep(0.03, 0.062, diffuseColor.g))); // a távoli erdők télen is sötétebbek
         diffuseColor.rgb = c; }`;
     else if (kind === 'snow') frag = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.91, 0.95), uSnow * smoothstep(0.5, 0.82, vSNy));`;
     else if (kind === 'needle') frag = `if (vMapUv.x < 0.88) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.92), uSnow * smoothstep(0.3, 0.75, vSNy) * 0.8);`;
@@ -220,7 +220,7 @@ export class Env {
     hor.copy(F.hor);
     const fog = this.scene.fog;
     // a levegő párája az utófeldolgozásban készül; itt csak a világ széle olvad bele a láthatárba
-    if (fog) { fog.color.copy(F.hf); fog.near = 260; fog.far = 1150; }
+    if (fog) { fog.color.copy(F.hf); fog.near = 700; fog.far = 3000; }
     if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(hor);
     // fények
     const sun = this.sun, sunI = F.sunI * smoothstep(-0.02, 0.12, sinE), moonI = 0.85 * (1 - smoothstep(-0.12, 0.03, sinE));

@@ -16,7 +16,7 @@ const FINAL_FRAG = `
     vec3 wq = worldPos(d); vec3 rq = wq - camPos; float dq = length(rq); vec3 rdq = rq / max(dq, 1e-4);
     float up = clamp(rdq.y, 0.0, 1.0);
     vec3 surf = mix(uwNear * 1.4, vec3(0.75, 0.95, 0.95), pow(up, 5.0)) + vec3(0.25, 0.3, 0.25) * caustic(camPos.xz + rdq.xz * 6.0, uTime) * up;
-    if (d >= 0.99999) return surf;
+    if (d >= 0.9999995) return surf;
     vec3 col = c * vec3(0.6, 0.88, 0.96);
     col *= 1.0 + caustic(wq.xz, uTime) * 0.5 * smoothstep(uWater - 14.0, uWater - 0.5, wq.y) * step(wq.y, uWater);
     float f = 1.0 - exp(-dq / 21.0);
@@ -39,7 +39,7 @@ const FINAL_FRAG = `
     c += texture2D(tBloom, vUv).rgb * uBloom;
     #endif
     float d = texture2D(tDepth, vUv).x;
-    if (uUnder > 0.5) c = underwater(c, d); else if (d < 0.99999) c = air(c, d);
+    if (uUnder > 0.5) c = underwater(c, d); else if (d < 0.9999995) c = air(c, d);
     vec2 dv = vUv - 0.5; c *= 1.0 - 0.22 * dot(dv, dv); // alig látható peremsötétedés
     gl_FragColor = vec4(max(c, 0.0), 1.0);
     #include <tonemapping_fragment>
