@@ -13,8 +13,8 @@ export const TOD_PRESETS = [
 ];
 const SEASON_P = {
   tavasz: { A: 0.7, B: 0.0, tint: [0.93, 1.08, 0.84], aut: 0, spring: 1, bare: 0, snow: 0, ice: 0 },
-  nyar: { A: 0.78, B: 0.08, tint: [1.05, 1.0, 0.88], aut: 0, spring: 0, bare: 0, snow: 0, ice: 0 },
-  osz: { A: 0.68, B: -0.02, tint: [1.2, 0.98, 0.76], aut: 1, spring: 0, bare: 0, snow: 0, ice: 0 },
+  nyar: { A: 0.78, B: 0.08, tint: [0.9, 1.0, 0.8], aut: 0, spring: 0, bare: 0, snow: 0, ice: 0 },
+  osz: { A: 0.68, B: -0.02, tint: [1.12, 1.0, 0.72], aut: 1, spring: 0, bare: 0, snow: 0, ice: 0 },
   tel: { A: 0.55, B: -0.06, tint: [1.05, 1.0, 0.9], aut: 0, spring: 0, bare: 1, snow: 1, ice: 1 },
 };
 // a napszak-gomb órája évszakonként: reggel és este mindig akkor, amikor a nap a naplementés magasságban jár
@@ -33,7 +33,7 @@ const P = (o) => { const r = {}; for (const k in o) r[k] = typeof o[k] === 'stri
 const PAL = {
   night: P({ top: '#0a1120', mid: '#121c2e', hor: '#223044', gl: '#223044', hz: '#141d2b', hf: '#202d40', sc: '#2a3a52', sun: '#c4d2ea', sunI: 0.8, hemi: '#647a9f', hemiG: '#2a2e35', hemiI: 0.85, fd: 620, sat: 0.72, ex: 1.6, w: '#18222f', wl: [0.17, 0.2, 0.25] }),
   dusk: P({ top: '#1f3a63', mid: '#5b7aa3', hor: '#b3a3a2', gl: '#ee9a58', hz: '#4c6079', hf: '#8e93a0', sc: '#d89a6c', sun: '#ffae7a', sunI: 0.9, hemi: '#a5a2ab', hemiG: '#4d4742', hemiI: 0.85, fd: 700, sat: 0.92, ex: 1.6, w: '#77818c', wl: [0.36, 0.37, 0.41] }),
-  gold: P({ top: '#2f69ad', mid: '#82add2', hor: '#d6cfbd', gl: '#f8bd74', hz: '#a7afb2', hf: '#d0c9ba', sc: '#f7c486', sun: '#ffbb7c', sunI: 3.1, hemi: '#c3bfb9', hemiG: '#86745a', hemiI: 0.95, fd: 760, sat: 1, ex: 1.32, w: '#b4c0c4', wl: [0.86, 0.8, 0.72] }),
+  gold: P({ top: '#2f69ad', mid: '#82add2', hor: '#d6cfbd', gl: '#f8bd74', hz: '#a7afb2', hf: '#d0c9ba', sc: '#f7c486', sun: '#ffbb7c', sunI: 3.1, hemi: '#bbbfc0', hemiG: '#86745a', hemiI: 0.95, fd: 760, sat: 1, ex: 1.32, w: '#b4c0c4', wl: [0.86, 0.8, 0.72] }),
   aft: P({ top: '#2866b8', mid: '#6ea5dc', hor: '#c9d8dd', gl: '#ece3cc', hz: '#a5b9c6', hf: '#c8d5d9', sc: '#f3e6c9', sun: '#ffe9cc', sunI: 3.2, hemi: '#adc4e0', hemiG: '#857b62', hemiI: 1, fd: 820, sat: 1, ex: 1.2, w: '#a0bfd8', wl: [0.94, 0.93, 0.89] }),
   day: P({ top: '#1f5cb4', mid: '#5f9de0', hor: '#c2d8e7', gl: '#d9e4e8', hz: '#a2bacb', hf: '#c1d5e2', sc: '#f4efe0', sun: '#fff4e4', sunI: 3.3, hemi: '#b2c9e6', hemiG: '#857d66', hemiI: 1, fd: 860, sat: 1, ex: 1.12, w: '#93b9db', wl: [0.96, 0.97, 0.97] }),
   dawn: P({ top: '#23416d', mid: '#6483ad', hor: '#bda9ab', gl: '#eda37c', hz: '#546a83', hf: '#999dab', sc: '#d8a284', sun: '#ffb48a', sunI: 0.9, hemi: '#a6a5ae', hemiG: '#4c4845', hemiI: 0.85, fd: 560, sat: 0.92, ex: 1.6, w: '#7f8894', wl: [0.38, 0.39, 0.43] }),

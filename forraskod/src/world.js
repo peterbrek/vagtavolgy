@@ -38,7 +38,7 @@ const PATH_A = [[-6, 34], [-55, 92], [-115, 128], [-185, 148], [-255, 205], [-24
 const PATH_B = [[-212, -165], [-128, -105], [-62, -38]];
 
 const COL = {
-  grassA: new THREE.Color('#506a30'), grassB: new THREE.Color('#6b8042'), dry: new THREE.Color('#98905a'),
+  grassA: new THREE.Color('#506a30'), grassB: new THREE.Color('#6b8042'), dry: new THREE.Color('#8d9055'),
   forest: new THREE.Color('#46572e'), dirt: new THREE.Color('#79644b'), dirt2: new THREE.Color('#8a765b'),
   sand: new THREE.Color('#bfb08c'), mud: new THREE.Color('#6b5f45'), beach: new THREE.Color('#d6c7a2'), bed: new THREE.Color('#a39779'), bedDeep: new THREE.Color('#6f7660'), rock: new THREE.Color('#7f7b74'),
   rock2: new THREE.Color('#999389'), snow: new THREE.Color('#f2f4f7'), litter: new THREE.Color('#7c6038'),
