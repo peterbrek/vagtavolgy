@@ -12,9 +12,9 @@ export const TOD_PRESETS = [
   { k: 'auto', name: 'Telik az idő', ico: '⏳', auto: true },
 ];
 const SEASON_P = {
-  tavasz: { A: 0.7, B: 0.0, tint: [0.9, 1.1, 0.78], aut: 0, spring: 1, bare: 0, snow: 0, ice: 0 },
-  nyar: { A: 0.78, B: 0.08, tint: [1.3, 1.0, 0.7], aut: 0, spring: 0, bare: 0, snow: 0, ice: 0 },
-  osz: { A: 0.68, B: -0.02, tint: [1.32, 0.98, 0.55], aut: 1, spring: 0, bare: 0, snow: 0, ice: 0 },
+  tavasz: { A: 0.7, B: 0.0, tint: [0.93, 1.08, 0.84], aut: 0, spring: 1, bare: 0, snow: 0, ice: 0 },
+  nyar: { A: 0.78, B: 0.08, tint: [1.05, 1.0, 0.88], aut: 0, spring: 0, bare: 0, snow: 0, ice: 0 },
+  osz: { A: 0.68, B: -0.02, tint: [1.2, 0.98, 0.76], aut: 1, spring: 0, bare: 0, snow: 0, ice: 0 },
   tel: { A: 0.55, B: -0.06, tint: [1.05, 1.0, 0.9], aut: 0, spring: 0, bare: 1, snow: 1, ice: 1 },
 };
 // a napszak-gomb órája évszakonként: reggel és este mindig akkor, amikor a nap a naplementés magasságban jár
@@ -25,18 +25,19 @@ export function presetHour(k, season) {
 }
 const BASE_AZ = Math.atan2(0.55, 0.42);
 
-// Festett (Firewatch-szerű) képi stílus palettái a nap magassága (sinE) szerint.
-// ég: top/mid/hor; köd: fNear/fMid/fFar (közel → távol), sc: napfény szórása a ködben; fény: sun/sunI, hemi/hemiG/hemiI;
-// sh/hi: árnyék és fény színezése; fd: köd távolsága; ex: expozíció; w/wl: a tó égtükre és fénye
+// Természetes fények a nap magassága (sinE) szerint.
+// ég: top/mid/hor, gl: a nap felőli láthatár; pára: hz (közeli, levegőfény) és hf (távoli); sc: napfény szórása a párában;
+// fény: sun/sunI, hemi (égbolt fénye) / hemiG (talajról visszavert) / hemiI; fd: a pára távolsága; sat: színtelítettség (éjjel a szem kevesebb színt lát);
+// ex: expozíció; w/wl: a tó égtükre és fénye
 const P = (o) => { const r = {}; for (const k in o) r[k] = typeof o[k] === 'string' ? new THREE.Color(o[k]) : o[k]; return r; };
 const PAL = {
-  night: P({ top: '#0b1530', mid: '#1a2a50', hor: '#2c3f66', fNear: '#1c2744', fMid: '#263a5e', fFar: '#3c5478', sc: '#6f86c0', sun: '#a9bdf0', sunI: 0.7, hemi: '#34467a', hemiG: '#141822', hemiI: 0.5, sh: [0.8, 0.88, 1.15], hi: [1, 1, 1.05], fd: 230, ex: 1.35, w: '#2a3a60', wl: [0.2, 0.24, 0.36] }),
-  dusk: P({ top: '#24365f', mid: '#8c5f92', hor: '#f6a582', fNear: '#5b4f86', fMid: '#8a6398', fFar: '#e39a92', sc: '#ffa080', sun: '#ff8a6a', sunI: 1.2, hemi: '#5a5f9a', hemiG: '#3a2c40', hemiI: 0.8, sh: [0.72, 0.78, 1.2], hi: [1.15, 0.95, 0.95], fd: 260, ex: 1.25, w: '#6a5a8a', wl: [0.32, 0.28, 0.42] }),
-  gold: P({ top: '#3a7a96', mid: '#eea067', hor: '#fcd9a2', fNear: '#d98a5c', fMid: '#f0a26a', fFar: '#f9d09a', sc: '#ffd59a', sun: '#ffb46e', sunI: 3.3, hemi: '#6d7fb4', hemiG: '#8a5a3c', hemiI: 0.95, sh: [0.78, 0.84, 1.14], hi: [1.12, 1, 0.84], fd: 300, ex: 1.1, w: '#f4ad78', wl: [0.95, 0.72, 0.62] }),
-  aft: P({ top: '#3787ab', mid: '#b9d2c2', hor: '#f3e2b8', fNear: '#b9b08a', fMid: '#c9c09a', fFar: '#ead9b0', sc: '#ffe8b8', sun: '#ffe2b0', sunI: 3.25, hemi: '#8aa6cc', hemiG: '#86704a', hemiI: 1, sh: [0.78, 0.88, 1.12], hi: [1.12, 1.02, 0.84], fd: 240, ex: 1.06, w: '#cfe0d0', wl: [0.95, 0.93, 0.85] }),
-  day: P({ top: '#3d8fae', mid: '#8cc6cf', hor: '#dcecdc', fNear: '#8fb5b4', fMid: '#86b4c0', fFar: '#c2dcdc', sc: '#fff2c8', sun: '#fff1d6', sunI: 3.2, hemi: '#8fb4d6', hemiG: '#7b6a44', hemiI: 1, sh: [0.78, 0.9, 1.12], hi: [1.1, 1.02, 0.86], fd: 200, ex: 1.04, w: '#a9d6d8', wl: [0.85, 0.92, 0.95] }),
-  dawn: P({ top: '#2a4070', mid: '#7a6aa0', hor: '#f0b0a0', fNear: '#4f5a88', fMid: '#7a73a0', fFar: '#d8a8b0', sc: '#ffb8a0', sun: '#ff9a80', sunI: 1.2, hemi: '#5a66a0', hemiG: '#383040', hemiI: 0.8, sh: [0.74, 0.8, 1.18], hi: [1.12, 0.96, 0.98], fd: 250, ex: 1.25, w: '#7a6a9a', wl: [0.34, 0.32, 0.46] }),
-  morn: P({ top: '#4a86b0', mid: '#f0b8a8', hor: '#fde3c8', fNear: '#b89aa8', fMid: '#d8b2b4', fFar: '#f4d8cc', sc: '#ffe0c0', sun: '#ffc69a', sunI: 3.1, hemi: '#7a90c0', hemiG: '#7a6058', hemiI: 0.95, sh: [0.8, 0.86, 1.14], hi: [1.1, 1, 0.9], fd: 260, ex: 1.1, w: '#e8b8b0', wl: [0.95, 0.82, 0.8] }),
+  night: P({ top: '#0a1120', mid: '#121c2e', hor: '#223044', gl: '#223044', hz: '#141d2b', hf: '#202d40', sc: '#2a3a52', sun: '#c4d2ea', sunI: 0.8, hemi: '#647a9f', hemiG: '#2a2e35', hemiI: 0.85, fd: 620, sat: 0.72, ex: 1.6, w: '#18222f', wl: [0.17, 0.2, 0.25] }),
+  dusk: P({ top: '#1f3a63', mid: '#5b7aa3', hor: '#b3a3a2', gl: '#ee9a58', hz: '#4c6079', hf: '#8e93a0', sc: '#d89a6c', sun: '#ffae7a', sunI: 0.9, hemi: '#a5a2ab', hemiG: '#4d4742', hemiI: 0.85, fd: 700, sat: 0.92, ex: 1.6, w: '#77818c', wl: [0.36, 0.37, 0.41] }),
+  gold: P({ top: '#2f69ad', mid: '#82add2', hor: '#d6cfbd', gl: '#f8bd74', hz: '#a7afb2', hf: '#d0c9ba', sc: '#f7c486', sun: '#ffbb7c', sunI: 3.1, hemi: '#c3bfb9', hemiG: '#86745a', hemiI: 0.95, fd: 760, sat: 1, ex: 1.32, w: '#b4c0c4', wl: [0.86, 0.8, 0.72] }),
+  aft: P({ top: '#2866b8', mid: '#6ea5dc', hor: '#c9d8dd', gl: '#ece3cc', hz: '#a5b9c6', hf: '#c8d5d9', sc: '#f3e6c9', sun: '#ffe9cc', sunI: 3.2, hemi: '#adc4e0', hemiG: '#857b62', hemiI: 1, fd: 820, sat: 1, ex: 1.2, w: '#a0bfd8', wl: [0.94, 0.93, 0.89] }),
+  day: P({ top: '#1f5cb4', mid: '#5f9de0', hor: '#c2d8e7', gl: '#d9e4e8', hz: '#a2bacb', hf: '#c1d5e2', sc: '#f4efe0', sun: '#fff4e4', sunI: 3.3, hemi: '#b2c9e6', hemiG: '#857d66', hemiI: 1, fd: 860, sat: 1, ex: 1.12, w: '#93b9db', wl: [0.96, 0.97, 0.97] }),
+  dawn: P({ top: '#23416d', mid: '#6483ad', hor: '#bda9ab', gl: '#eda37c', hz: '#546a83', hf: '#999dab', sc: '#d8a284', sun: '#ffb48a', sunI: 0.9, hemi: '#a6a5ae', hemiG: '#4c4845', hemiI: 0.85, fd: 560, sat: 0.92, ex: 1.6, w: '#7f8894', wl: [0.38, 0.39, 0.43] }),
+  morn: P({ top: '#3371b8', mid: '#86b3d9', hor: '#d5d6cf', gl: '#f5cb98', hz: '#adb8bf', hf: '#d2d0c8', sc: '#f5cfa0', sun: '#ffc793', sunI: 3.0, hemi: '#bfc1c2', hemiG: '#80755f', hemiI: 0.98, fd: 620, sat: 1, ex: 1.32, w: '#b8c5cb', wl: [0.88, 0.84, 0.79] }),
 };
 const KEYS_EVE = [[-0.15, PAL.night], [-0.04, PAL.dusk], [0.2, PAL.gold], [0.38, PAL.aft], [0.56, PAL.day]];
 const KEYS_MORN = [[-0.15, PAL.night], [-0.04, PAL.dawn], [0.2, PAL.morn], [0.48, PAL.day]];
@@ -85,20 +86,23 @@ export class Env {
   // ---------- ég: színátmenet, nap, hold, csillagok ----------
   buildSky() {
     const u = this.skyU = {
-      top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, gnd: { value: new THREE.Color() },
-      sunDir: { value: this.sunDir }, moonDir: { value: this.moonDir }, uNight: { value: 0 }, uSunVis: { value: 1 }, uGlow: { value: new THREE.Color('#ffd08c') }, uTime: { value: 0 },
+      top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, gl: { value: new THREE.Color() }, gnd: { value: new THREE.Color() },
+      sunDir: { value: this.sunDir }, moonDir: { value: this.moonDir }, uNight: { value: 0 }, uSunVis: { value: 1 }, uGlow: { value: new THREE.Color('#ffd08c') }, uTime: { value: 0 }, uLow: { value: 0 },
     };
     this.world.sky.material = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
       vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `varying vec3 vDir; uniform vec3 top, mid, hor, gnd, sunDir, moonDir, uGlow; uniform float uNight, uSunVis, uTime;
+      fragmentShader: `varying vec3 vDir; uniform vec3 top, mid, hor, gl, gnd, sunDir, moonDir, uGlow; uniform float uNight, uSunVis, uTime, uLow;
         float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
         void main(){ vec3 d = normalize(vDir); float h = d.y;
-          vec3 col = mix(hor, mid, smoothstep(-0.02, 0.1, h)); col = mix(col, top, smoothstep(0.07, 0.38, h));
+          float s = max(dot(d, sunDir), 0.0), hh = max(h, 0.0);
+          // a láthatár a nap felé melegebb, átellenben hűvösebb; fölfelé folyamatosan mélyül a kék
+          float az = dot(normalize(d.xz + 1e-5), normalize(sunDir.xz + 1e-5)) * 0.5 + 0.5;
+          vec3 hz = mix(hor, gl, az * az * az);
+          vec3 col = mix(top, mid, exp(-hh * 3.4)); col = mix(col, hz, exp(-hh * 11.0));
           col = mix(col, gnd, smoothstep(0.0, -0.12, h));
-          float s = max(dot(d, sunDir), 0.0);
-          col += uGlow*(pow(s, 12.0)*0.5 + pow(s, 120.0)*0.8)*uSunVis;
-          col = mix(col, vec3(1.0,0.97,0.88)*3.0, smoothstep(0.9988, 0.9993, s)*uSunVis);
+          col += uGlow * (pow(s, 5.0) * 0.16 * uLow + pow(s, 10.0) * 0.1 + pow(s, 90.0) * 0.28 + pow(s, 900.0) * 0.9) * uSunVis;
+          col = mix(col, mix(vec3(1.0, 0.95, 0.86), vec3(1.0, 0.72, 0.38), uLow) * 9.0, smoothstep(0.99985, 0.99992, s) * uSunVis);
           if (uNight > 0.01 && h > 0.0) {
             vec3 q = d*230.0; vec3 c = floor(q); float r = h3(c);
             float st = step(0.9955, r) * smoothstep(0.42, 0.0, length(fract(q)-0.5));
@@ -128,7 +132,7 @@ export class Env {
           vec4 mv = viewMatrix*vec4(w,1.0); gl_PointSize = uSize*(1.0 + uLeaf*aR*1.5)*uScale/max(-mv.z, 0.3); gl_Position = projectionMatrix*mv; }`,
       fragmentShader: `uniform float uLeaf, uBright; varying float vR;
         void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c*vec2(1.0, 1.0 + uLeaf*0.8)); if (d > 0.5) discard;
-          vec3 col = uLeaf > 0.5 ? (vR < 0.4 ? vec3(0.85,0.35,0.06) : vR < 0.75 ? vec3(0.7,0.12,0.05) : vec3(0.9,0.62,0.1)) : vec3(1.0);
+          vec3 col = uLeaf > 0.5 ? (vR < 0.4 ? vec3(0.5,0.25,0.08) : vR < 0.75 ? vec3(0.34,0.12,0.05) : vec3(0.55,0.4,0.12)) : vec3(1.0);
           gl_FragColor = vec4(col*uBright, (1.0 - smoothstep(0.25, 0.5, d))*(uLeaf > 0.5 ? 1.0 : 0.85));
           #include <colorspace_fragment>
         }`,
@@ -141,7 +145,7 @@ export class Env {
     if (!mat || mat.userData.season) return; mat.userData.season = kind;
     const prev = mat.onBeforeCompile, U = this.U;
     const prevKey = prev && prev !== THREE.Material.prototype.onBeforeCompile ? 'p' : 'n';
-    const AUT = { dec: 'vSTH < 0.34 ? vec3(0.95,0.42,0.07) : vSTH < 0.67 ? vec3(0.8,0.14,0.04) : vec3(0.95,0.7,0.1)', birch: 'vec3(0.95,0.78,0.16)', apple: 'vec3(0.9,0.6,0.12)' };
+    const AUT = { dec: 'vSTH < 0.34 ? vec3(0.56,0.32,0.13) : vSTH < 0.67 ? vec3(0.42,0.18,0.1) : vec3(0.6,0.46,0.18)', birch: 'vec3(0.72,0.57,0.18)', apple: 'vec3(0.6,0.44,0.14)' };
     let frag;
     if (kind === 'ground') frag = `{ vec3 c = diffuseColor.rgb; float gr = clamp((c.g - max(c.r, c.b)) * 14.0, 0.0, 1.0);
         c = mix(c, c * uGrassTint, gr);
@@ -155,7 +159,7 @@ export class Env {
         vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
         ${kind === 'apple' ? 'float fruit = step(c.g * 1.7, c.r); float bl = max(fruit, smoothstep(0.35, 0.6, sin(vMapUv.x * 38.0 + sin(vMapUv.y * 11.0)) * sin(vMapUv.y * 34.0 + vMapUv.x * 7.0) * 0.5 + 0.5));' : 'float fruit = 0.0;'}
         ${AUT[kind] ? `c = mix(c, (${AUT[kind]}) * (0.18 + l * 2.6), uAut * (1.0 - fruit));` : ''}
-        ${kind !== 'aut' ? 'c = mix(c, c * vec3(0.95, 1.2, 0.75), uSpring);' : ''}
+        ${kind !== 'aut' ? 'c = mix(c, c * vec3(1.05, 1.18, 0.82), uSpring);' : ''}
         ${kind === 'apple' ? 'c = mix(c, vec3(0.95, 0.8, 0.86) * (0.35 + l * 2.4), uSpring * bl * 0.85);' : ''}
         diffuseColor.rgb = c; }`;
     mat.onBeforeCompile = (sh, r) => {
@@ -204,36 +208,36 @@ export class Env {
     const maz = az + Math.PI, me = 0.62; this.moonDir.set(Math.cos(me) * Math.sin(maz), Math.sin(me), Math.cos(me) * Math.cos(maz));
     const D = smoothstep(-0.12, 0.2, sinE), N = this.night = 1 - smoothstep(-0.1, 0.1, sinE); this.day = D;
     const tw = smoothstep(-0.16, 0.0, sinE) * (1 - smoothstep(0.02, 0.3, sinE)); // alkony
-    // festett paletta: reggeli és esti változat, délben átúsznak egymásba
+    // fények: reggeli és esti változat, délben átúsznak egymásba
     const F = this.fw, h = ((tod % 24) + 24) % 24, mrn = h < 12 ? 1 - smoothstep(10.5, 12, h) : 0;
     palAt(this._pe, KEYS_EVE, sinE); palAt(this._pm, KEYS_MORN, sinE); palLerp(F, this._pe, this._pm, mrn);
     // ég
     const u = this.skyU;
-    u.top.value.copy(F.top); u.mid.value.copy(F.mid); u.hor.value.copy(F.hor); u.gnd.value.copy(F.fMid).lerp(F.hor, 0.4);
-    u.uNight.value = N; u.uSunVis.value = smoothstep(-0.06, 0.02, sinE); u.uTime.value = time;
+    u.top.value.copy(F.top); u.mid.value.copy(F.mid); u.hor.value.copy(F.hor); u.gl.value.copy(F.gl); u.gnd.value.copy(F.hz).lerp(F.hor, 0.5);
+    u.uNight.value = N; u.uSunVis.value = smoothstep(-0.06, 0.02, sinE); u.uTime.value = time; u.uLow.value = 1 - smoothstep(0.12, 0.5, sinE);
     u.uGlow.value.copy(F.sc);
     const W = this.world, hor = W.horizon;
-    hor.copy(F.fMid);
+    hor.copy(F.hor);
     const fog = this.scene.fog;
-    // halvány alapköd (a távoli hegyek kifakulnak), erre jön az utófeldolgozásban a rétegzett színes köd
-    if (fog) { fog.color.copy(F.fFar).lerp(F.hor, 0.5); fog.near = 90; fog.far = 520; }
+    // a levegő párája az utófeldolgozásban készül; itt csak a világ széle olvad bele a láthatárba
+    if (fog) { fog.color.copy(F.hf); fog.near = 260; fog.far = 1150; }
     if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(hor);
     // fények
-    const sun = this.sun, sunI = F.sunI * smoothstep(-0.02, 0.12, sinE), moonI = 0.7 * (1 - smoothstep(-0.12, 0.03, sinE));
+    const sun = this.sun, sunI = F.sunI * smoothstep(-0.02, 0.12, sinE), moonI = 0.85 * (1 - smoothstep(-0.12, 0.03, sinE));
     const useSun = sunI >= moonI;
     this.lightDir.copy(useSun ? this.sunDir : this.moonDir);
     sun.intensity = Math.max(sunI, moonI);
-    sun.color.copy(useSun ? F.sun : this.tmpC.set('#a9bdf0').lerp(F.sun, 0.25));
+    sun.color.copy(useSun ? F.sun : this.tmpC.set('#c4d2ea'));
     const tx = Math.round(focus.x / 0.5) * 0.5, tz = Math.round(focus.z / 0.5) * 0.5;
     sun.target.position.set(tx, W.heightAt(tx, tz), tz); sun.position.copy(sun.target.position).addScaledVector(this.lightDir, 90);
-    this.hemi.intensity = F.hemiI * (1 + (lerp(1.0, 2.0, D) * (1 - smoothstep(0.16, 0.46, sinE)) + 3.4 * tw) * (1 - 0.85 * this.cur.snow)); // alacsony napállásnál több derítés: este se legyen fekete a rét
+    this.hemi.intensity = F.hemiI * (1 + (0.55 * D * (1 - smoothstep(0.2, 0.55, sinE)) + 0.9 * tw) * (1 - 0.7 * this.cur.snow)); // alacsony napállásnál, ahogy a szem is, jobban látszik az égbolt szórt fénye
     this.hemi.color.copy(F.hemi);
     this.hemi.groundColor.copy(F.hemiG); if (this.season === 'tel') this.hemi.groundColor.lerp(this.tmpC.set('#b4bccb'), 0.6 * D);
-    this.renderer.toneMappingExposure = F.ex;
+    this.renderer.toneMappingExposure = F.ex * (1 + 0.1 * this.cur.snow * D);
     this.scene.environmentIntensity = 0.55 * (0.14 + 0.86 * D);
     // víz és felhők
     W.waterLight.value.setRGB(...F.wl); if (W.lakeMat && W.lakeMat.uniforms.uSky) W.lakeMat.uniforms.uSky.value.copy(F.w);
-    if (W.clouds) for (const sp of W.clouds.children) sp.material.color.set('#ffffff').lerp(this.tmpC.set('#ffc6a0'), tw * 0.8 + (1 - D) * 0.2).lerp(this.tmpC2.set('#2a3352'), N);
+    if (W.clouds) for (const sp of W.clouds.children) sp.material.color.set('#ffffff').lerp(this.tmpC.set('#e9c3a4'), tw * 0.75 + (1 - D) * 0.15).lerp(this.tmpC2.set('#1a212c'), N);
     // esti fények
     const lit = this.lit = smoothstep(0.25, 0.75, N + tw * 0.4);
     this.props.lampMat.emissiveIntensity = lit * 3.2; this.props.glassMat.emissiveIntensity = lit * 0.9;

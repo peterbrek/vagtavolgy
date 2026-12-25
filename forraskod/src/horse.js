@@ -6,18 +6,18 @@ import { buildSkins, rigidSkinning, paletteMaterial, partShadow } from './skin.j
 
 export const COATS = {
   pej: { name: 'Pej', base: '#4d2815', mane: '#16100c', points: '#1a1410' },
-  sarga: { name: 'Sárga', base: '#a1532a', mane: '#7a3716', points: null },
+  sarga: { name: 'Sárga', base: '#8f5231', mane: '#6f3c20', points: null },
   fekete: { name: 'Fekete', base: '#1e1b1a', mane: '#0d0b0a', points: null },
   szurke: { name: 'Szürke', base: '#dedad2', mane: '#cbc5ba', points: '#a7a198' },
-  palomino: { name: 'Palomino', base: '#d1a052', mane: '#f1e7d0', points: null },
+  palomino: { name: 'Palomino', base: '#c39c61', mane: '#ebe2ce', points: null },
   tarka: { name: 'Tarka', base: '#f1ede4', mane: '#3a2a1e', points: null, patch: '#5b3520' },
   almas: { name: 'Almásszürke', base: '#8f8d8a', mane: '#e4e0d8', points: '#4f4c49', patch: '#dcd9d2', dapple: true },
 };
 export const SADDLES = { barna: '#5a3420', fekete: '#1d1a19', konyak: '#8c4c22' };
 export const PALETTE = {
-  feher: { name: 'Fehér', c: '#f4f2ec' }, kek: { name: 'Kék', c: '#2f63d6' }, sotetkek: { name: 'Sötétkék', c: '#1f2f5c' },
-  rozsaszin: { name: 'Rózsaszín', c: '#f27aaa' }, lila: { name: 'Lila', c: '#8a55d0' }, piros: { name: 'Piros', c: '#d23a33' },
-  zold: { name: 'Zöld', c: '#2e9a58' }, turkiz: { name: 'Türkiz', c: '#21b3ae' }, sarga: { name: 'Sárga', c: '#f2c33a' }, fekete: { name: 'Fekete', c: '#222222' },
+  feher: { name: 'Fehér', c: '#f4f2ec' }, kek: { name: 'Kék', c: '#3d5679' }, sotetkek: { name: 'Sötétkék', c: '#28344f' },
+  rozsaszin: { name: 'Rózsaszín', c: '#cf93a6' }, lila: { name: 'Lila', c: '#77599f' }, piros: { name: 'Piros', c: '#ad3a35' },
+  zold: { name: 'Zöld', c: '#3d7a53' }, turkiz: { name: 'Türkiz', c: '#3c9c98' }, sarga: { name: 'Sárga', c: '#dcb44a' }, fekete: { name: 'Fekete', c: '#222222' },
 };
 
 const BODY_Y = 1.2;
@@ -428,7 +428,7 @@ export class Horse {
     }
     // fásli: a lábaknál (this.legs[].wrap)
     // takaró
-    T.blanketMat = new THREE.MeshStandardMaterial({ color: '#2f63d6', roughness: 0.85, side: THREE.DoubleSide });
+    T.blanketMat = new THREE.MeshStandardMaterial({ color: '#3d5679', roughness: 0.85, side: THREE.DoubleSide });
     T.blanket = new THREE.Group(); this.body.add(T.blanket);
     const bl = shell(smp, findI(-0.8), findI(0.62), P2 - 1.62, P2 + 1.62, (u, v) => 0.038 + 0.012 * Math.sin(Math.PI * v), { cols: 26 });
     T.blanket.add(new THREE.Mesh(bl, T.blanketMat));
@@ -460,7 +460,7 @@ export class Horse {
     T.pad.visible = !!t.pad; if (t.pad) T.padMat.color.set(PALETTE[t.pad]?.c || '#fff');
     T.bridle.visible = !!t.bridle; if (t.bridle) T.bridleMat.color.set(SADDLES[t.bridle] || SADDLES.barna);
     for (const l of this.legs) { l.wrap.visible = !!t.wraps; if (t.wraps) l.wrap.material.color.set(PALETTE[t.wraps]?.c || '#fff'); }
-    T.blanket.visible = !!t.blanket; if (t.blanket) T.blanketMat.color.set(PALETTE[t.blanket]?.c || '#2f63d6');
+    T.blanket.visible = !!t.blanket; if (t.blanket) T.blanketMat.color.set(PALETTE[t.blanket]?.c || '#3d5679');
     this.tackState = { ...t };
   }
 

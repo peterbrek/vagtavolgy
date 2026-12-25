@@ -12,15 +12,15 @@ function atlas(kind) {
     x.fillStyle = '#ebe7de'; x.fillRect(230, 0, 26, 256);
     for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(25,22,20,${0.55 + r() * 0.4})`; x.fillRect(230 + r() * 18, r() * 256, 4 + r() * 10, 1.5 + r() * 3); }
   } else {
-    x.fillStyle = kind === 'needle' ? '#5a3f2c' : '#6b4c33'; x.fillRect(230, 0, 26, 256);
-    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '30,20,12' : '150,120,90'},${0.25 + r() * 0.3})`; x.fillRect(230 + r() * 26, r() * 256, 1 + r() * 2, 8 + r() * 30); }
+    x.fillStyle = kind === 'needle' ? '#594a3e' : '#5e544a'; x.fillRect(230, 0, 26, 256);
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '30,24,18' : '140,125,108'},${0.25 + r() * 0.3})`; x.fillRect(230 + r() * 26, r() * 256, 1 + r() * 2, 8 + r() * 30); }
   }
   if (kind !== 'needle') {
     const pal = {
-      leaf: () => [85 + r() * 35, 40 + r() * 22, 20 + r() * 20],
-      apple: () => [88 + r() * 30, 42 + r() * 20, 20 + r() * 18],
-      birch: () => [72 + r() * 25, 45 + r() * 20, 30 + r() * 20],
-      aut: () => { const k = r(); return k < 0.45 ? [22 + r() * 16, 75 + r() * 15, 38 + r() * 14] : k < 0.8 ? [40 + r() * 14, 80 + r() * 12, 42 + r() * 12] : [6 + r() * 10, 65 + r() * 15, 32 + r() * 12]; },
+      leaf: () => [78 + r() * 28, 28 + r() * 16, 19 + r() * 19],
+      apple: () => [80 + r() * 26, 28 + r() * 15, 20 + r() * 18],
+      birch: () => [70 + r() * 22, 30 + r() * 15, 29 + r() * 19],
+      aut: () => { const k = r(); return k < 0.45 ? [25 + r() * 14, 33 + r() * 14, 31 + r() * 13] : k < 0.8 ? [38 + r() * 14, 36 + r() * 13, 36 + r() * 12] : [13 + r() * 10, 32 + r() * 12, 27 + r() * 10]; },
     }[kind];
     const cx = 112, cy = 128, R = 104;
     for (let i = 0; i < 520; i++) {
@@ -50,7 +50,7 @@ function atlas(kind) {
       const side = r() < 0.5 ? -1 : 1; const len = 10 + r() * spread * 0.55;
       const py = y0 + side * r() * 6;
       const l = 16 + r() * 18 + (side < 0 ? 6 : 0);
-      x.strokeStyle = `hsl(${120 + r() * 25},${35 + r() * 20}%,${l}%)`; x.lineWidth = 1.4 + r() * 1.2;
+      x.strokeStyle = `hsl(${98 + r() * 34},${17 + r() * 14}%,${l}%)`; x.lineWidth = 1.4 + r() * 1.2;
       x.beginPath(); x.moveTo(px, py); x.lineTo(px + len * 0.45, py + side * len); x.stroke();
     }
     for (let k = 0; k < 7; k++) { // mellékágak

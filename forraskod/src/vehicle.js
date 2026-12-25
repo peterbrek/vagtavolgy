@@ -18,7 +18,7 @@ RIG.rampB = Math.asin(RIG.floor / RIG.rampLen);
 RIG.rampTipZ = RIG.back - RIG.rampLen * Math.cos(RIG.rampB);
 export const PARK = { x: -41, z: -27.5, yaw: 0 };
 
-const C = { tq: '#45ada3', tqd: '#2f8a82', cr: '#f6ecd2', cr2: '#e9dfc4', dk: '#2b2d33', gr: '#8e969c', ch: '#dcd8cc', wd: '#a0714a', br: '#7a4a32', rb: '#4b4642', hy: '#d9b65f', gl: '#34495a', dash: '#3b3a40' };
+const C = { tq: '#4f9a93', tqd: '#3a7a75', cr: '#f6ecd2', cr2: '#e9dfc4', dk: '#2b2d33', gr: '#8e969c', ch: '#dcd8cc', wd: '#a0714a', br: '#7a4a32', rb: '#4b4642', hy: '#d9b65f', gl: '#34495a', dash: '#3b3a40' };
 
 const tM = new THREE.Matrix4(), tQ = new THREE.Quaternion(), tE = new THREE.Euler(), tS = new THREE.Vector3(), tP = new THREE.Vector3(), tC = new THREE.Color();
 

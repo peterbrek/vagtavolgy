@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 
 // Utófeldolgozás: a jelenet egyetlen (élsimított) képre készül, utána kis felbontású ragyogás, végül EGY teljes képernyős menet,
-// amelyik mindent egyszerre intéz: ragyogás, festett (Firewatch-szerű) légköri köd mélység és magasság szerint, víz alatti nézet,
+// amelyik mindent egyszerre intéz: ragyogás, természetes légköri pára mélység és magasság szerint, víz alatti nézet,
 // színkorrekció, tónusleképezés. (Korábban ez 16 külön menet volt.)
 const VERT = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 const FINAL_FRAG = `
   #include <common>
-  uniform sampler2D tScene, tBloom; uniform highp sampler2D tDepth; uniform mat4 projInv, camWorld; uniform vec3 camPos, sunDir, fNear, fMid, fFar, sunCol, shTint, hiTint;
-  uniform float fDist, hBase, hFall, fMax, fStart, uSat, uUnder, uTime, uWater, uBloom; uniform vec3 uwNear, uwFar; varying vec2 vUv;
+  uniform sampler2D tScene, tBloom; uniform highp sampler2D tDepth; uniform mat4 projInv, camWorld; uniform vec3 camPos, sunDir, hNear, hFar, hGlow, sunCol;
+  uniform float fDist, hBase, hFall, fMax, fStart, uSat, uCon, uUnder, uTime, uWater, uBloom; uniform vec3 uwNear, uwFar; varying vec2 vUv;
   float caustic(vec2 p, float t) { p *= 0.42; float a = sin(p.x * 2.9 + t * 1.2 + sin(p.y * 2.1 + t * 0.8) * 1.6); float b = sin(p.y * 2.6 - t * 1.0 + sin(p.x * 1.7 - t * 0.6) * 1.6); return pow(clamp(1.0 - abs(a + b) * 0.5, 0.0, 1.0), 6.0); }
   vec3 worldPos(float d) { vec4 vp = projInv * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return (camWorld * vec4(vp.xyz / vp.w, 1.0)).xyz; }
   vec3 underwater(vec3 c, float d) {
@@ -24,19 +24,14 @@ const FINAL_FRAG = `
     col = mix(col, fc, clamp(f, 0.0, 0.97));
     return wq.y > uWater + 0.05 ? mix(col, surf, 0.85) : col;
   }
-  vec3 paint(vec3 c, float d) {
+  // légköri pára: a távolsággal fokozatosan a láthatár színéhez simul (közel kékes levegőfény, messze a horizont színe, a nap felé világosabb)
+  vec3 air(vec3 c, float d) {
     vec3 ray = worldPos(d) - camPos; float wy = ray.y + camPos.y; float dist = length(ray); vec3 rd = ray / max(dist, 1e-4);
-    float s = max(dot(rd, sunDir), 0.0);
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    vec3 col = max(mix(vec3(l), c, uSat), 0.0);
-    // osztott tónus: hűvös lila-kék árnyék, meleg fény
-    col *= mix(shTint, hiTint, smoothstep(0.02, 0.45, l));
-    float fd = 1.0 - exp(-max(dist - fStart, 0.0) / fDist);
-    float hf = exp(-max(wy - hBase, 0.0) / hFall);
-    float f = clamp(pow(fd, 1.25) * mix(0.6, 1.0, hf), 0.0, 1.0);
-    vec3 fc = mix(fNear, fMid, smoothstep(0.0, 0.55, f)); fc = mix(fc, fFar, smoothstep(0.55, 1.0, f));
-    float s2 = s * s; fc += sunCol * s2 * s2 * s2 * 0.55 * f;
-    return mix(col, fc, f * fMax);
+    float f = (1.0 - exp(-max(dist - fStart, 0.0) / fDist)) * mix(0.72, 1.0, exp(-max(wy - hBase, 0.0) / hFall));
+    float az = dot(normalize(rd.xz + 1e-5), normalize(sunDir.xz + 1e-5)) * 0.5 + 0.5;
+    vec3 hc = mix(hNear, mix(hFar, hGlow, az * az * az), smoothstep(0.0, 0.7, f));
+    float s = max(dot(rd, sunDir), 0.0), s2 = s * s; hc += sunCol * s2 * s2 * s2 * 0.12;
+    return mix(c, hc, clamp(f, 0.0, 1.0) * fMax);
   }
   void main(){
     vec3 c = texture2D(tScene, vUv).rgb;
@@ -44,15 +39,13 @@ const FINAL_FRAG = `
     c += texture2D(tBloom, vUv).rgb * uBloom;
     #endif
     float d = texture2D(tDepth, vUv).x;
-    if (uUnder > 0.5) c = underwater(c, d); else if (d < 0.99999) c = paint(c, d);
-    // színkorrekció: telítettség, enyhén meleg tónus, kontraszt, finom vignetta
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = max(mix(vec3(l), c, 1.17), 0.0) * vec3(1.035, 1.0, 0.955);
-    c = pow(c, vec3(1.06)) * 1.04;
-    vec2 dv = vUv - 0.5; c *= 1.0 - 0.34 * dot(dv, dv) * 1.8;
-    gl_FragColor = vec4(c, 1.0);
+    if (uUnder > 0.5) c = underwater(c, d); else if (d < 0.99999) c = air(c, d);
+    vec2 dv = vUv - 0.5; c *= 1.0 - 0.22 * dot(dv, dv); // alig látható peremsötétedés
+    gl_FragColor = vec4(max(c, 0.0), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    // a filmszerű tónusleképezés (AgX) lapos nyersképet ad: enyhe kontraszt és telítettség állítja vissza a szemmel látott színeket
+    vec3 o = gl_FragColor.rgb; o = mix(o, o * o * (3.0 - 2.0 * o), uCon); float l = dot(o, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor.rgb = clamp(mix(vec3(l), o, uSat), 0.0, 1.0);
     gl_FragColor.rgb += (rand(gl_FragCoord.xy) - 0.5) / 255.0; // a sima égbolt ne legyen sávos
   }`;
 
@@ -71,7 +64,7 @@ const LEVELS = 4;
 
 export class Post {
   constructor(renderer, scene, camera) {
-    this.r = renderer; this.scene = scene; this.camera = camera; this.q = null; this.rt = null; this.fw = true;
+    this.r = renderer; this.scene = scene; this.camera = camera; this.q = null; this.rt = null;
     // egyetlen, a képernyőt lefedő háromszög
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.tri = new THREE.Mesh(g); this.tri.frustumCulled = false; this.tri.matrixAutoUpdate = false; this.fsCam = new THREE.Camera(); this.fsScene = new THREE.Scene(); this.fsScene.matrixWorldAutoUpdate = false; this.fsScene.add(this.tri);
@@ -79,10 +72,9 @@ export class Post {
     this.u = {
       tScene: { value: null }, tBloom: { value: null }, tDepth: { value: null }, uBloom: { value: 0.2 }, projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() },
       sunDir: { value: new THREE.Vector3(0, 0.2, 1) },
-      fNear: { value: new THREE.Color('#e0905a') }, fMid: { value: new THREE.Color('#f2a868') }, fFar: { value: new THREE.Color('#f7cf9a') }, sunCol: { value: new THREE.Color('#ffd9a0') },
-      fDist: { value: 230 }, hBase: { value: 2 }, hFall: { value: 22 }, fMax: { value: 0.93 }, fStart: { value: 32 },
-      shTint: { value: new THREE.Vector3(0.8, 0.86, 1.12) }, hiTint: { value: new THREE.Vector3(1.1, 1.0, 0.86) }, uSat: { value: 1.1 },
-      uUnder: { value: 0 }, uTime: { value: 0 }, uWater: { value: -1.1 }, uwNear: { value: new THREE.Color('#2f9aa2') }, uwFar: { value: new THREE.Color('#0d5064') },
+      hNear: { value: new THREE.Color('#a2bacb') }, hFar: { value: new THREE.Color('#c1d5e2') }, hGlow: { value: new THREE.Color('#d9e4e8') }, sunCol: { value: new THREE.Color('#f4efe0') },
+      fDist: { value: 800 }, hBase: { value: 4 }, hFall: { value: 60 }, fMax: { value: 0.97 }, fStart: { value: 25 }, uSat: { value: 1.14 }, uCon: { value: 0.45 },
+      uUnder: { value: 0 }, uTime: { value: 0 }, uWater: { value: -1.1 }, uwNear: { value: new THREE.Color('#3d8486') }, uwFar: { value: new THREE.Color('#123f4a') },
     };
     this.final = mk(FINAL_FRAG, this.u, { toneMapped: true });
     this.bright = mk(BRIGHT, { tMap: { value: null }, uTexel: V2(), uThr: { value: 1.05 } });
@@ -91,16 +83,16 @@ export class Post {
     this.mips = []; this.ups = [];
   }
   setUnder(on, time, water) { const u = this.u; u.uUnder.value = on ? 1 : 0; u.uTime.value = time; u.uWater.value = water; }
-  // napszak szerinti paletta az Env-ből
+  // napszak szerinti fények az Env-ből
   setPalette(F, sunDir) {
     const u = this.u;
-    u.fNear.value.copy(F.fNear); u.fMid.value.copy(F.fMid); u.fFar.value.copy(F.fFar); u.sunCol.value.copy(F.sc); u.sunDir.value.copy(sunDir);
-    u.fDist.value = F.fd; u.shTint.value.set(...F.sh); u.hiTint.value.set(...F.hi);
+    u.hNear.value.copy(F.hz); u.hFar.value.copy(F.hf); u.hGlow.value.copy(F.gl).lerp(F.hf, 0.35); u.sunCol.value.copy(F.sc); u.sunDir.value.copy(sunDir);
+    u.fDist.value = F.fd; u.uSat.value = 1.14 * F.sat;
   }
-  // 'gyors': ugyanaz a festett látvány, csak ragyogás nélkül
+  // 'gyors': ugyanazok a színek, csak ragyogás nélkül
   setQuality(q) {
     if (this.q === q) return; this.q = q; this.hasBloom = q !== 'gyors';
-    this.u.uBloom.value = q === 'szep' ? 0.32 : 0.25;
+    this.u.uBloom.value = q === 'szep' ? 0.13 : 0.11;
     this.final.defines = this.hasBloom ? { BLOOM: '' } : {}; this.final.needsUpdate = true;
     this.free(); this.resize();
   }

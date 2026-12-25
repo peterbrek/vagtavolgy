@@ -5,8 +5,10 @@ import { buildSkins, paletteMaterial } from './skin.js';
 
 export const SEAT = new THREE.Vector3(0, 0.47, 0.03);
 const DOWN = new THREE.Vector3(0, -1, 0);
-export const HAIR = { barna: '#5b3a22', szoke: '#d9b56a', fekete: '#1b1612', voros: '#a4482a' };
+export const HAIR = { barna: '#5b3a22', szoke: '#d9b56a', fekete: '#1b1612', voros: '#8f4a30' };
 
+// a választó élénk színei anyagként tompábbak (textil, matt sisak)
+const HS = {}, cloth = (c) => { c.getHSL(HS); return c.setHSL(HS.h, HS.s * 0.66, HS.l * 0.92); };
 const std = (c, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
 function cap(r, L, mat, parent, { sx = 1, sz = 1, y = null } = {}) {
   const g = new THREE.CapsuleGeometry(r, Math.max(0.01, L - r), 6, 12); g.translate(0, y == null ? -L / 2 : y, 0); g.scale(sx, 1, sz);
@@ -35,7 +37,7 @@ export class Rider {
     this.horse = horse;
     this.root = new THREE.Group(); this.root.position.copy(SEAT); horse.body.add(this.root);
     this.m = {
-      skin: std('#f0c6a2', 0.6), jacket: std('#1f2f5c', 0.55), breeches: std('#f2efe6', 0.8),
+      skin: std('#dfb394', 0.62), jacket: std('#27324f', 0.6), breeches: std('#f2efe6', 0.8),
       boots: new THREE.MeshPhysicalMaterial({ color: '#17140f', roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.15 }),
       helmet: new THREE.MeshPhysicalMaterial({ color: '#1d1d22', roughness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12 }),
       hair: std('#5b3a22', 0.6), glove: std('#2a2420', 0.6), dark: std('#0c0a09', 0.2), white: std('#f7f5f0', 0.7), lip: std('#c06a64', 0.5),
@@ -300,8 +302,8 @@ export class Rider {
   }
 
   setLook({ jacket, helmet, hair }) {
-    if (jacket) this.m.jacket.color.set(jacket);
-    if (helmet) this.m.helmet.color.set(helmet);
+    if (jacket) cloth(this.m.jacket.color.set(jacket));
+    if (helmet) cloth(this.m.helmet.color.set(helmet));
     if (hair) { this.m.hair.color.set(HAIR[hair] || hair); if (this.hairCardMat) this.hairCardMat.color.set(HAIR[hair] || hair); }
   }
 

@@ -134,7 +134,7 @@ function init() {
   renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' }); // élsimítás a jelenet saját képén (post.js)
   renderer.debug.checkShaderErrors = !!window.__noAuto; // élesben ne várjon a shaderek ellenőrzésére
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 1200);

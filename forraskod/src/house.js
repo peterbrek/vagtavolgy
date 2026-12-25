@@ -40,12 +40,12 @@ export class House {
     roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping; roofTex.repeat.set(4, 2.2);
     const stoneT = canvasTexture(128, 128, (c, W, H) => { c.fillStyle = '#8b857b'; c.fillRect(0, 0, W, H); for (let r = 0; r < 6; r++) for (let k = 0; k < 4; k++) { const v = 110 + rnd() * 60; c.fillStyle = `rgb(${v},${v * 0.96},${v * 0.9})`; c.fillRect(k * 32 + (r % 2) * 16 - 16 + 2, r * 21 + 2, 28, 18); } });
     const M = this.M = {
-      wall: lam('#f8ecd4'), wallIn: lam('#f7f1e6'), wood: lam('#6e4529'), dark: lam('#3d2a1c'), trim: lam('#fbf8f2'),
-      roof: lam('#7a3a2a'), stone: lam('#ffffff', { map: stoneT }), shutter: lam('#4e9b8f'), door: lam('#c0463a'),
+      wall: lam('#ece2ce'), wallIn: lam('#f7f1e6'), wood: lam('#6e4529'), dark: lam('#3d2a1c'), trim: lam('#fbf8f2'),
+      roof: lam('#77473a'), stone: lam('#ffffff', { map: stoneT }), shutter: lam('#557d75'), door: lam('#8f4238'),
       floorW: lam('#ffffff', { map: plank }), floorK: lam('#ffffff', { map: kitT }), floorB: lam('#ffffff', { map: bathT }),
       sofa: std('#5b7fb8', 0.9), cushion: std('#f2d488', 0.9), rug: lam('#b8534a'), rug2: lam('#6c8fb3'), white: std('#f7f7f4', 0.35), steel: std('#c9ccd1', 0.25, { metalness: 0.6 }),
       black: std('#1d1f22', 0.4), counter: lam('#e9e2d2'), cab: lam('#7fa6a0'), bed: lam('#e9dccb'), duvet: std('#e8a5b8', 0.95), pillow: std('#ffffff', 0.9),
-      plant: lam('#3f8a3a'), pot: lam('#b5653d'), book: [lam('#b8463a'), lam('#3a6fb8'), lam('#e0b23a'), lam('#4f9a5a'), lam('#7a4fa0')],
+      plant: lam('#4c7043'), pot: lam('#b5653d'), book: [lam('#b8463a'), lam('#3a6fb8'), lam('#e0b23a'), lam('#4f9a5a'), lam('#7a4fa0')],
       glass: new THREE.MeshStandardMaterial({ color: '#3a4d58', roughness: 0.2, emissive: '#ffb860', emissiveIntensity: 0 }),
       glassIn: new THREE.MeshStandardMaterial({ color: '#2a3a4c', roughness: 0.3, emissive: '#d4e9ff', emissiveIntensity: 1 }),
       lamp: new THREE.MeshStandardMaterial({ color: '#fff3d0', roughness: 0.5, emissive: '#ffd890', emissiveIntensity: 0.15 }),
@@ -128,7 +128,7 @@ export class House {
     { const d = B(DOOR[1] - DOOR[0] - 0.04, 2.1, 0.06, M.door, 0, 0, 0, walls); d.position.set(DOOR[0] + 0.05, FLOOR + 1.05, ez - 0.55); d.rotation.y = Math.PI / 2; }
 
     // ---------- ablakok (kint és bent is látszanak) ----------
-    const LEAF = lam('#4f9a3f'), FLW = [lam('#e8453c'), lam('#f2c33a'), lam('#f27aaa')];
+    const LEAF = lam('#56733f'), FLW = [lam('#e8453c'), lam('#f2c33a'), lam('#f27aaa')];
     const win = (px, pz, nx, nz, w = 1.2, h = 1.15, y = 1.05, shutters = true) => {
       const g = new THREE.Group(); g.position.set(px, FLOOR + y + h / 2, pz); g.rotation.y = Math.atan2(nx, nz); wallItems.add(g);
       for (const side of [1, -1]) {
@@ -155,9 +155,9 @@ export class House {
     const half = HZ + T + 0.55, rise = 2.4, len = Math.hypot(half, rise), ang = Math.atan2(rise, half);
     for (const s of [-1, 1]) { const r = B(2 * HX + 2 * T + 1.0, 0.16, len, M.roof, 0, FLOOR + WH + rise / 2 - 0.05, s * half / 2, roof); r.rotation.x = s * ang; }
     M.roof.userData.snow = true;
-    this.roofMats = roofMats(['#d0583c', '#e06b42', '#c04c35']);
-    roofRows(roof, { width: 2 * HX + 2 * T + 1.1, half, rise, y0: FLOOR + WH - 0.05, rows: 7, mats: this.roofMats, ridgeMat: lam('#8a3a28') });
-    B(2 * HX + 2 * T + 1.05, 0.2, 0.26, lam('#6f2f22'), 0, FLOOR + WH + rise + 0.03, 0, roof);
+    this.roofMats = roofMats(['#a35c44', '#b16a4e', '#93523e']);
+    roofRows(roof, { width: 2 * HX + 2 * T + 1.1, half, rise, y0: FLOOR + WH - 0.05, rows: 7, mats: this.roofMats, ridgeMat: lam('#7c4838') });
+    B(2 * HX + 2 * T + 1.05, 0.2, 0.26, lam('#68402f'), 0, FLOOR + WH + rise + 0.03, 0, roof);
     const tri = new THREE.Shape(); tri.moveTo(-HZ - T, 0); tri.lineTo(HZ + T, 0); tri.lineTo(0, rise * (HZ + T) / half); tri.closePath();
     for (const s of [-1, 1]) { const tg = new THREE.ExtrudeGeometry(tri, { depth: T, bevelEnabled: false }); tg.rotateY(Math.PI / 2); const m = new THREE.Mesh(tg, M.wall); m.position.set(s * ex - T / 2, FLOOR + WH - 0.01, 0); m.castShadow = true; roof.add(m); }
     for (const s of [-1, 1]) {
@@ -202,7 +202,7 @@ export class House {
       climbingRose(deco, ex - 0.45, FLOOR, ez + T / 2, { h: 2.0, nz: 1, seed: 12 });
       climbingRose(deco, -ex - T / 2, FLOOR, -ez + 0.5, { h: 1.8, nx: -1, nz: 0, seed: 13 });
       // virágágyások léckerítéssel a ház előtt
-      const soil = flatLam('#7d5a3c'), picket = flatLam('#fbf8f2'), bush = flatLam('#4f9a3f'), fls = [flatLam('#e8453c'), flatLam('#f2c33a'), flatLam('#f27aaa'), flatLam('#ffffff'), flatLam('#8a55d0')];
+      const soil = flatLam('#7d5a3c'), picket = flatLam('#fbf8f2'), bush = flatLam('#56733f'), fls = [flatLam('#e8453c'), flatLam('#f2c33a'), flatLam('#f27aaa'), flatLam('#ffffff'), flatLam('#8a55d0')];
       const r = mulberry32(77), zf = ez + T / 2;
       for (const [a, b] of [[-ex - 0.05, PX[0] - 0.3], [PX[1] + 0.3, ex + 0.05]]) {
         const zb = zf + 1.05;

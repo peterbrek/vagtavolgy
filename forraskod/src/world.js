@@ -38,12 +38,12 @@ const PATH_A = [[-6, 34], [-55, 92], [-115, 128], [-185, 148], [-255, 205], [-24
 const PATH_B = [[-212, -165], [-128, -105], [-62, -38]];
 
 const COL = {
-  grassA: new THREE.Color('#4f7f2c'), grassB: new THREE.Color('#6f9a3a'), dry: new THREE.Color('#a39f55'),
-  forest: new THREE.Color('#3d6527'), dirt: new THREE.Color('#8a6c4a'), dirt2: new THREE.Color('#9b7d58'),
-  sand: new THREE.Color('#cdbb8c'), mud: new THREE.Color('#6b5f45'), beach: new THREE.Color('#ead7a6'), bed: new THREE.Color('#b4a47a'), bedDeep: new THREE.Color('#7f8a6a'), rock: new THREE.Color('#7f7b74'),
-  rock2: new THREE.Color('#999389'), snow: new THREE.Color('#f2f4f7'), litter: new THREE.Color('#8f6a2e'),
-  birchG: new THREE.Color('#78a443'), gravel: new THREE.Color('#a99a80'), soil: new THREE.Color('#6e5a40'),
-  strata: [new THREE.Color('#b98a5e'), new THREE.Color('#9e6b45'), new THREE.Color('#c9a27a'), new THREE.Color('#8d7a66')],
+  grassA: new THREE.Color('#506a30'), grassB: new THREE.Color('#6b8042'), dry: new THREE.Color('#98905a'),
+  forest: new THREE.Color('#46572e'), dirt: new THREE.Color('#79644b'), dirt2: new THREE.Color('#8a765b'),
+  sand: new THREE.Color('#bfb08c'), mud: new THREE.Color('#6b5f45'), beach: new THREE.Color('#d6c7a2'), bed: new THREE.Color('#a39779'), bedDeep: new THREE.Color('#6f7660'), rock: new THREE.Color('#7f7b74'),
+  rock2: new THREE.Color('#999389'), snow: new THREE.Color('#f2f4f7'), litter: new THREE.Color('#7c6038'),
+  birchG: new THREE.Color('#6f8a48'), gravel: new THREE.Color('#a99a80'), soil: new THREE.Color('#6e5a40'),
+  strata: [new THREE.Color('#ab8a68'), new THREE.Color('#93705a'), new THREE.Color('#bda387'), new THREE.Color('#87796a')],
 };
 
 const nA = makeNoise2D(11), nB = makeNoise2D(23), nC = makeNoise2D(37), nD = makeNoise2D(53), nE = makeNoise2D(71);
@@ -348,8 +348,8 @@ export class World {
   // ---------- víz: tó, patak, medence, vízesés ----------
   waterMaterial(lake) {
     const u = {
-      uTime: this.waterUniforms.uTime, uSun: { value: SUN_DIR }, uDeep: { value: new THREE.Color(lake ? '#1c6688' : '#1d4f6e') },
-      uShallow: { value: new THREE.Color(lake ? '#4cb2ad' : '#5fa3a0') }, uSky: { value: new THREE.Color('#b8d6ee') },
+      uTime: this.waterUniforms.uTime, uSun: { value: SUN_DIR }, uDeep: { value: new THREE.Color(lake ? '#1d4a56' : '#24474f') },
+      uShallow: { value: new THREE.Color(lake ? '#62938a' : '#6f938b') }, uSky: { value: new THREE.Color('#b8d6ee') },
       uLake: { value: lake ? new THREE.Vector3(LAKE.x, LAKE.z, LAKE.r) : new THREE.Vector3(9999, 9999, 1) },
       uIce: { value: 0 }, uLight: this.waterLight || (this.waterLight = { value: new THREE.Color(1, 1, 1) }),
     };
@@ -470,21 +470,30 @@ export class World {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), mat);
     this.sky.frustumCulled = false; this.sky.renderOrder = 1; // az átlátszatlan tárgyak után: csak a szabadon maradt képpontokat festi ki
     this.scene.add(this.sky);
+    // gomolyfelhő: zajból számolt puha gomolyok, sík alj, felülről megvilágított, alul szürkébb árnyékkal
     const cloudTex = (seed) => canvasTexture(256, 128, (ctx, w, h) => {
-      const r = mulberry32(seed);
-      const puffs = [];
-      for (let i = 0; i < 22; i++) { const t = r(); puffs.push([w * (0.15 + t * 0.7), h * (0.62 - Math.sin(t * Math.PI) * (0.18 + r() * 0.16)), 14 + Math.sin(t * Math.PI) * (16 + r() * 18)]); }
-      for (const [x, y, rad] of puffs) { const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.72, 'rgba(255,255,255,0.92)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill(); }
-      ctx.globalCompositeOperation = 'source-atop';
-      const sh = ctx.createLinearGradient(0, h * 0.3, 0, h * 0.8); sh.addColorStop(0, 'rgba(255,250,240,0)'); sh.addColorStop(1, 'rgba(150,165,190,0.55)');
-      ctx.fillStyle = sh; ctx.fillRect(0, 0, w, h);
-      ctx.globalCompositeOperation = 'source-over';
+      const n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return lerp(lerp(hash2(i + seed * 31, j - seed), hash2(i + 1 + seed * 31, j - seed), f), lerp(hash2(i + seed * 31, j + 1 - seed), hash2(i + 1 + seed * 31, j + 1 - seed), f), g); };
+      const lumps = [], r = mulberry32(seed); for (let i = 0; i < 7; i++) { const t = (i + 0.5) / 7 + (r() - 0.5) * 0.08; lumps.push([0.14 + t * 0.72, 0.1 + Math.sin(t * Math.PI) * (0.24 + r() * 0.26), 0.09 + Math.sin(t * Math.PI) * 0.07 + r() * 0.03]); }
+      const D = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const u = x / w, up = (h * 0.8 - y) / h; let e = -1; // up: magasság a felhő alja fölött
+        for (const [cx, top, rx] of lumps) { const dx = (u - cx) / (rx * 1.35), dy = up / top; const q = 1 - Math.sqrt(dx * dx + (up > 0 ? dy * dy : dy * dy * 9)); if (q > e) e = q; }
+        let f = 0, a = 0.5, k = 0.045; for (let o = 0; o < 5; o++) { f += a * Math.abs(n2(x * k + o * 17, y * k * 1.15 + o * 9) * 2 - 1); a *= 0.52; k *= 2.05; } // gomolyos zaj
+        D[y * w + x] = e * 1.25 + (0.36 - f) * 1.15;
+      }
+      const img = ctx.createImageData(w, h), at = (x, y) => D[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const d = at(x, y), o = (y * w + x) * 4, edge = smoothstep(0, 0.09, Math.min(x / w, 1 - x / w, y / h, 1 - y / h));
+        const lit = clamp(0.62 + (d - at(x - 3, y - 5)) * 0.9 + (d - at(x - 8, y - 14)) * 0.35, 0, 1), up = clamp((h * 0.8 - y) / (h * 0.5), 0, 1), v = 0.6 + 0.4 * clamp(lit * 0.65 + up * 0.5, 0, 1);
+        img.data[o] = 255 * v * (0.975 + 0.025 * v); img.data[o + 1] = 255 * v * (0.985 + 0.015 * v); img.data[o + 2] = 255 * Math.min(1, v * 1.02 + 0.01); img.data[o + 3] = 255 * smoothstep(0.02, 0.55, d) * edge;
+      }
+      ctx.putImageData(img, 0, 0);
     });
     const ctexs = [cloudTex(9), cloudTex(19), cloudTex(29)];
     const r = mulberry32(17);
     this.clouds = new THREE.Group();
     for (let i = 0; i < 20; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctexs[i % 3], fog: false, depthWrite: false, transparent: true, opacity: 0.85 + r() * 0.15 }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ctexs[i % 3], fog: false, depthWrite: false, transparent: true, opacity: 0.8 + r() * 0.15 }));
       const a = r() * Math.PI * 2, d = 280 + r() * 440;
       sp.position.set(Math.cos(a) * d, 120 + r() * 100, Math.sin(a) * d);
       const sc = 130 + r() * 150; sp.scale.set(sc, sc * 0.5, 1);
@@ -643,7 +652,7 @@ export class World {
       for (let i = 0; i < 26; i++) { // virágszárak
         const x = 14 + r() * 100, top = 8 + r() * 26, base = 70 + r() * 10;
         ctx.strokeStyle = '#5f7a45'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(64 + (x - 64) * 0.4, 128); ctx.lineTo(x, top + 18); ctx.stroke();
-        for (let k = 0; k < 7; k++) { ctx.fillStyle = `hsl(${262 + r() * 18},${45 + r() * 20}%,${48 + r() * 16}%)`; ctx.beginPath(); ctx.ellipse(x + (r() - 0.5) * 3, top + k * 3.4, 3.2, 2.4, 0, 0, 7); ctx.fill(); }
+        for (let k = 0; k < 7; k++) { ctx.fillStyle = `hsl(${262 + r() * 18},${28 + r() * 14}%,${48 + r() * 16}%)`; ctx.beginPath(); ctx.ellipse(x + (r() - 0.5) * 3, top + k * 3.4, 3.2, 2.4, 0, 0, 7); ctx.fill(); }
       }
     });
     const pos = [], uv = [], nor = [], idx = [];

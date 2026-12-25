@@ -119,7 +119,7 @@ export function buildProps(world, scene) {
   // ---------- istálló: 6 boksz, félig nyitott ajtókkal ----------
   {
     const { x: sx, z: sz, w, d } = STABLE, front = sz + d / 2, back = sz - d / 2, wh = 3.2;
-    const wallM = lam('#c4553f'), woodM = lam('#5e3c24'), innerM = lam('#9a7452'), doorM = lam('#8a3326'), trimM = lam('#f6f1e6');
+    const wallM = lam('#93463a'), woodM = lam('#5e3c24'), innerM = lam('#9a7452'), doorM = lam('#6e3429'), trimM = lam('#e8e3d7');
     P.glassMat = new THREE.MeshStandardMaterial({ color: '#2c3a42', roughness: 0.3, emissive: '#ffb860', emissiveIntensity: 0 });
     P.lampMat = new THREE.MeshStandardMaterial({ color: '#fff2c8', roughness: 0.4, emissive: '#ffcf7a', emissiveIntensity: 0 });
     const st = new THREE.Group(); G.add(st);
@@ -130,7 +130,7 @@ export function buildProps(world, scene) {
     for (const s of [-1, 1]) st.add(box(0.06, wh - 0.3, d - 0.6, innerM, sx + s * (w / 2 - 0.33), (wh - 0.3) / 2, sz));
     // szalmás padló
     const strawTex = canvasTexture(128, 128, (ctx, W, H) => {
-      ctx.fillStyle = '#c9a656'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#b89f66'; ctx.fillRect(0, 0, W, H);
       for (let i = 0; i < 700; i++) { ctx.strokeStyle = `rgba(${rnd() < 0.5 ? '120,90,30' : '250,230,160'},0.5)`; ctx.lineWidth = 1 + rnd(); ctx.beginPath(); const x = rnd() * W, y = rnd() * H, a = rnd() * 6.28, l = 4 + rnd() * 10; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke(); }
     });
     strawTex.wrapS = strawTex.wrapT = THREE.RepeatWrapping; strawTex.repeat.set(w / 3, d / 3);
@@ -185,17 +185,17 @@ export function buildProps(world, scene) {
       }
     });
     roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping; roofTex.repeat.set(7, 2.2);
-    const roofM = lam('#4f475c'); P.roofMat = roofM; roofM.userData.snow = true; P.roofTex = roofTex;
+    const roofM = lam('#505256'); P.roofMat = roofM; roofM.userData.snow = true; P.roofTex = roofTex;
     const half = d / 2 + 0.45, rise = 2.1, len = Math.hypot(half, rise), ang = Math.atan2(rise, half);
     for (const s of [-1, 1]) { const r = box(w + 1.0, 0.16, len, roofM, sx, wh - 0.24 + rise / 2, sz + s * half / 2); r.rotation.x = s * ang; st.add(r); }
-    st.add(box(w + 1.05, 0.2, 0.26, lam('#3f384a'), sx, wh - 0.24 + rise + 0.05, sz));
-    roofRows(st, { cx: sx, cz: sz, width: w + 1.1, half, rise, y0: wh - 0.24, rows: 6, mats: roofMats(['#6a6178', '#5b536b', '#756b84']), ridgeMat: dl('#3f384a') });
+    st.add(box(w + 1.05, 0.2, 0.26, lam('#3f4145'), sx, wh - 0.24 + rise + 0.05, sz));
+    roofRows(st, { cx: sx, cz: sz, width: w + 1.1, half, rise, y0: wh - 0.24, rows: 6, mats: roofMats(['#66686c', '#5a5c61', '#717378']), ridgeMat: dl('#3f4145') });
     // kupola szélkakassal a gerincen
     { const cy = wh - 0.24 + rise + 0.1, cw = 1.2;
       st.add(box(cw, 0.95, cw, trimM, sx, cy + 0.47, sz));
       for (const [ox, oz, rw, rd] of [[0, cw / 2 + 0.01, 0.8, 0.04], [0, -cw / 2 - 0.01, 0.8, 0.04], [cw / 2 + 0.01, 0, 0.04, 0.8], [-cw / 2 - 0.01, 0, 0.04, 0.8]]) {
         for (let k = 0; k < 4; k++) st.add(box(rw, 0.06, rd, woodM, sx + ox, cy + 0.25 + k * 0.15, sz + oz)); }
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(cw * 0.95, 0.85, 4), dl('#5b536b')); cap.rotation.y = Math.PI / 4; cap.position.set(sx, cy + 0.95 + 0.42, sz); cap.castShadow = true; st.add(cap);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(cw * 0.95, 0.85, 4), dl('#5a5c61')); cap.rotation.y = Math.PI / 4; cap.position.set(sx, cy + 0.95 + 0.42, sz); cap.castShadow = true; st.add(cap);
       weatherVane(st, sx, cy + 1.8, sz, dl('#2b2b30')); }
     // szénapadlás-ajtó az oromfalakon, virágláda az oldalablakok alatt
     for (const s of [-1, 1]) {
@@ -204,7 +204,7 @@ export function buildProps(world, scene) {
       for (const r of [0.7, -0.7]) { const b = box(0.07, 1.15, 0.08, trimM, x + s * 0.01, wh + 0.62, sz); b.rotation.x = r; st.add(b); }
       st.add(box(0.07, 0.08, 1.0, trimM, x + s * 0.01, wh + 1.08, sz)); st.add(box(0.07, 0.08, 1.0, trimM, x + s * 0.01, wh + 0.16, sz));
       const fb = x + s * 0.14; st.add(box(0.22, 0.2, 1.3, woodM, fb, 1.42, sz));
-      for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 2), dl('#4f9a3f')); l.position.set(fb, 1.58, sz - 0.42 + k * 0.42); l.scale.set(0.9, 0.8, 1.3); st.add(l); }
+      for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 2), dl('#56733f')); l.position.set(fb, 1.58, sz - 0.42 + k * 0.42); l.scale.set(0.9, 0.8, 1.3); st.add(l); }
       for (let k = 0; k < 7; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.065, 1), dl(['#e8453c', '#f2c33a', '#f27aaa'][k % 3])); f.position.set(fb + s * 0.04, 1.66 + (k % 2) * 0.05, sz - 0.55 + k * 0.18); st.add(f); }
     }
     flowerPot(st, sx + w / 2 + 0.5, 0, front + 0.55, 1.2, 31); flowerPot(st, sx - w / 2 - 0.5, 0, front + 0.6, 1.2, 32);
@@ -255,7 +255,7 @@ export function buildProps(world, scene) {
     { const bx = sx - w / 2 - 1.3, bz = front + 1.0; st.add(box(0.6, 0.55, 1.1, lam('#2f558f'), bx, 0.28, bz)); st.add(box(0.64, 0.08, 1.14, lam('#d9b25a'), bx, 0.58, bz)); world.addBox(bx, bz, 0.3, 0.55, 0, 99); }
     // szalmabálák
     const hayTex = canvasTexture(64, 64, (ctx, W, H) => {
-      ctx.fillStyle = '#d6b35c'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#bfa566'; ctx.fillRect(0, 0, W, H);
       for (let i = 0; i < 260; i++) { ctx.strokeStyle = `rgba(${rnd() < 0.5 ? '120,90,30' : '255,235,160'},0.45)`; ctx.beginPath(); const x = rnd() * W, y = rnd() * H; ctx.moveTo(x, y); ctx.lineTo(x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 4); ctx.stroke(); }
       ctx.fillStyle = 'rgba(90,60,20,0.6)'; ctx.fillRect(W * 0.3, 0, 2, H); ctx.fillRect(W * 0.7, 0, 2, H);
     });
@@ -267,7 +267,7 @@ export function buildProps(world, scene) {
     });
     world.addBox(bx, bz, 0.6, 0.9, 0, 99);
     // körbálák a réten
-    const rbM = lam('#cfae5c', { map: hayTex });
+    const rbM = lam('#d9c79a', { map: hayTex });
     for (const [x, z, a] of [[-58, -6, 0.3], [-61, -9.5, 1.1], [70, -32, 0.6], [-30, 48, 2.0]]) {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.2, 16), rbM); c.rotation.z = Math.PI / 2; c.rotation.y = a;
       c.position.set(x, 0.74, z); c.castShadow = true; c.receiveShadow = true; G.add(c); world.addCircle(x, z, 0.85, 1.4);
@@ -278,7 +278,7 @@ export function buildProps(world, scene) {
   const toW = (ax, az) => ({ x: ARENA.x + ax, z: ARENA.z + az });
   {
     const sand = canvasTexture(256, 256, (ctx, W, H) => {
-      ctx.fillStyle = '#d5bf92'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#c2b189'; ctx.fillRect(0, 0, W, H);
       for (let i = 0; i < 3000; i++) { const v = 170 + rnd() * 70; ctx.fillStyle = `rgba(${v},${v * 0.88},${v * 0.68},0.5)`; ctx.fillRect(rnd() * W, rnd() * H, 1.5, 1.5); }
       ctx.strokeStyle = 'rgba(150,120,80,0.18)'; ctx.lineWidth = 2;
       for (let y = 4; y < H; y += 9) { ctx.beginPath(); ctx.moveTo(0, y); for (let x = 0; x <= W; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.05 + y) * 1.5); ctx.stroke(); }
@@ -291,7 +291,7 @@ export function buildProps(world, scene) {
     const fence = (x0, z0, x1, z1) => {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 4));
       const yaw = Math.atan2(x1 - x0, z1 - z0);
-      for (let i = 0; i <= n; i++) { const t = i / n; G.add(box(0.14, 1.25, 0.14, postM, x0 + (x1 - x0) * t, 0.62, z0 + (z1 - z0) * t)); const cp = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.16, 4), dl('#2e6fd8')); cp.rotation.y = Math.PI / 4; cp.position.set(x0 + (x1 - x0) * t, 1.33, z0 + (z1 - z0) * t); G.add(cp); }
+      for (let i = 0; i <= n; i++) { const t = i / n; G.add(box(0.14, 1.25, 0.14, postM, x0 + (x1 - x0) * t, 0.62, z0 + (z1 - z0) * t)); const cp = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.16, 4), dl('#3f6aa8')); cp.rotation.y = Math.PI / 4; cp.position.set(x0 + (x1 - x0) * t, 1.33, z0 + (z1 - z0) * t); G.add(cp); }
       for (const y of [0.55, 1.08]) { const r = box(0.07, 0.12, len, railM, (x0 + x1) / 2, y, (z0 + z1) / 2); r.rotation.y = yaw; G.add(r); }
       world.addBox((x0 + x1) / 2, (z0 + z1) / 2, 0.12, len / 2, yaw, 1.15);
     };
@@ -310,7 +310,7 @@ export function buildProps(world, scene) {
     const jx = ARENA.x, jz = Z1 + 5;
     G.add(box(3.2, 2.6, 2.6, lam('#f1ece2'), jx, 1.3, jz));
     G.add(box(3.6, 0.2, 3.0, lam('#2e5b8f'), jx, 2.7, jz));
-    { const pr = new THREE.Mesh(new THREE.ConeGeometry(2.45, 1.3, 4), dl('#2e6fd8')); pr.rotation.y = Math.PI / 4; pr.scale.z = 0.85; pr.position.set(jx, 3.45, jz); pr.castShadow = true; G.add(pr);
+    { const pr = new THREE.Mesh(new THREE.ConeGeometry(2.45, 1.3, 4), dl('#3f6aa8')); pr.rotation.y = Math.PI / 4; pr.scale.z = 0.85; pr.position.set(jx, 3.45, jz); pr.castShadow = true; G.add(pr);
       G.add(box(0.06, 1.6, 0.06, lam('#f4f4f0'), jx, 4.6, jz)); const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), lam('#e8453c', { side: THREE.DoubleSide })); fl.position.set(jx + 0.42, 5.15, jz); G.add(fl);
       const pm2 = lam('#f4f4f0'), bz = Z1 + 2.3;
       for (const px2 of [jx - 14, jx + 14, jx - 30, jx + 30]) { G.add(box(0.12, 3.4, 0.12, pm2, px2, 1.7, bz)); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.25, 4), dl('#e8453c')); tip.position.set(px2, 3.52, bz); G.add(tip); world.addCircle(px2, bz, 0.12, 99); }
@@ -342,7 +342,7 @@ export function buildProps(world, scene) {
     if (type === 'oxer') { addPole(h - 0.08, -0.5); addPole((h - 0.08) * 0.55, -0.5); addPole(h, 0.5); addPole(h * 0.55, 0.5); }
     else { addPole(h, 0); addPole(h * 0.62, 0); addPole(h * 0.3, 0); }
     // zászlók: jobb oldalt piros, bal oldalt fehér (a lovas szemszögéből)
-    for (const [s, c] of [[-1, '#d8312c'], [1, '#ffffff']]) {
+    for (const [s, c] of [[-1, '#bd3530'], [1, '#ffffff']]) {
       const z0 = zs[0];
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.28), lam(c, { side: THREE.DoubleSide })); f.position.set(s * 1.92 + s * 0.21, h + 0.55, z0); g.add(f);
       g.add(box(0.03, 0.5, 0.03, wingM, s * 1.92, h + 0.5, z0));
@@ -372,7 +372,7 @@ export function buildProps(world, scene) {
     const b = new THREE.BoxGeometry(4.4, 0.8, 0.95); b.translate(0, 0.4, 0); parts.push(b.toNonIndexed());
     for (let i = 0; i < 9; i++) { const s = new THREE.IcosahedronGeometry(0.45 + rnd() * 0.12, 2); s.scale(1, 0.7, 1); s.translate(-2.0 + i * 0.5, 0.88 + rnd() * 0.06, (rnd() - 0.5) * 0.3); parts.push(s); }
     for (const p of parts) p.deleteAttribute('uv');
-    const m = new THREE.Mesh(mergeGeometries(parts), lam('#3f6e2c', { flatShading: true })); m.castShadow = true; m.receiveShadow = true; g.add(m);
+    const m = new THREE.Mesh(mergeGeometries(parts), lam('#4a6134', { flatShading: true })); m.castShadow = true; m.receiveShadow = true; g.add(m);
     return { g, poles: [], w: 4.4, d: 1.0, h: 1.05 };
   };
   const makeWall = () => {
@@ -398,7 +398,7 @@ export function buildProps(world, scene) {
 
 
   // ---------- új akadálytípusok ----------
-  const woodM = lam('#8a6440'), darkWood = lam('#5d4027'), redM = lam('#a8402e');
+  const woodM = lam('#8a6440'), darkWood = lam('#5d4027'), redM = lam('#94473a');
   const stoneTex = canvasTexture(128, 128, (ctx, W, H) => {
     ctx.fillStyle = '#6f6a62'; ctx.fillRect(0, 0, W, H);
     for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) {
@@ -453,7 +453,7 @@ export function buildProps(world, scene) {
     const m = new THREE.Mesh(mergeGeometries(parts), lam('#ffffff', { vertexColors: true, flatShading: true })); m.castShadow = true; m.receiveShadow = true; g.add(m);
     return { g, poles: [], w: 4.2, d: 0.8, h: 0.8 };
   };
-  const numberBoard = (num, color = '#d8312c') => {
+  const numberBoard = (num, color = '#bd3530') => {
     const g = new THREE.Group();
     g.add(box(0.08, 1.5, 0.08, lam('#f4f4f0'), 0, 0.75, 0));
     const nb = numberPlane(0.5, (ctx) => {
@@ -477,7 +477,7 @@ export function buildProps(world, scene) {
   const makeGate = (x, z, yaw, label, color) => {
     const g = new THREE.Group(); g.position.set(x, world.heightAt(x, z), z); g.rotation.y = yaw; G.add(g);
     const pm = lam('#ffffff');
-    for (const [s, c] of [[-1, '#d8312c'], [1, '#ffffff']]) {
+    for (const [s, c] of [[-1, '#bd3530'], [1, '#ffffff']]) {
       g.add(box(0.12, 2.6, 0.12, pm, s * 3, 1.3, 0));
       const f = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), lam(c, { side: THREE.DoubleSide })); f.position.set(s * 3 + s * 0.3, 2.35, 0); g.add(f);
     }
@@ -491,18 +491,18 @@ export function buildProps(world, scene) {
 
   // ---------- díjugrató pálya (aréna) ----------
   const C = [
-    [-20, -13, Math.PI / 2, 'vertical', 0.8, '#d8312c', '#ffffff'],
-    [0, -13, Math.PI / 2, 'oxer', 0.9, '#2e6fd8', '#ffffff'],
-    [20, -13, Math.PI / 2, 'vertical', 1.0, '#2e9a48', '#ffffff'],
-    [33, 0, 0, 'vertical', 0.9, '#f2c230', '#2e5b8f'],
-    [12, 13, -Math.PI / 2, 'vertical', 1.0, '#f08a24', '#ffffff'],
-    [-6, 13, -Math.PI / 2, 'oxer', 1.0, '#8a4fd0', '#ffffff'],
-    [-24, 13, -Math.PI / 2, 'vertical', 1.1, '#d8312c', '#2e5b8f'],
-    [-10, 0, Math.PI / 2, 'oxer', 1.1, '#2e9a48', '#f2c230'],
+    [-20, -13, Math.PI / 2, 'vertical', 0.8, '#bd3530', '#ffffff'],
+    [0, -13, Math.PI / 2, 'oxer', 0.9, '#3565ad', '#ffffff'],
+    [20, -13, Math.PI / 2, 'vertical', 1.0, '#35804a', '#ffffff'],
+    [33, 0, 0, 'vertical', 0.9, '#dcb23c', '#2e5b8f'],
+    [12, 13, -Math.PI / 2, 'vertical', 1.0, '#d9843a', '#ffffff'],
+    [-6, 13, -Math.PI / 2, 'oxer', 1.0, '#6f4fa0', '#ffffff'],
+    [-24, 13, -Math.PI / 2, 'vertical', 1.1, '#bd3530', '#2e5b8f'],
+    [-10, 0, Math.PI / 2, 'oxer', 1.1, '#35804a', '#dcb23c'],
   ];
   const dijJumps = C.map(([ax, az, yaw, type, h, ca, cb], i) => { const w = toW(ax, az); return placeObstacle(makeShowJump(type, h, ca, cb, i + 1), w.x, w.z, yaw, { type, course: 'dij', num: i + 1, show: true }); });
   const sw = toW(-34, -13), fw = toW(16, 0);
-  P.courses = [{ key: 'dij', name: 'Díjugratás', jumps: dijJumps, start: makeGate(sw.x, sw.z, Math.PI / 2, 'START', '#2e9a48'), finish: makeGate(fw.x, fw.z, Math.PI / 2, 'CÉL', '#d8312c'),
+  P.courses = [{ key: 'dij', name: 'Díjugratás', jumps: dijJumps, start: makeGate(sw.x, sw.z, Math.PI / 2, 'START', '#35804a'), finish: makeGate(fw.x, fw.z, Math.PI / 2, 'CÉL', '#bd3530'),
     inside: (x, z) => world.inArena(x, z, 3), x: ARENA.x, z: ARENA.z }];
 
   // ---------- terepugrató pálya ----------
@@ -513,11 +513,11 @@ export function buildProps(world, scene) {
     const jumps = kinds.map((mk, i) => {
       const th = (24 + i * 31.5) * Math.PI / 180, q = pt(th); const o = mk();
       const nb = numberBoard(i + 1, '#e0602a'); nb.position.set(-(o.w / 2 + 0.5), 0, 0); o.g.add(nb);
-      for (const [s, c] of [[-1, '#d8312c'], [1, '#ffffff']]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.3), lam(c, { side: THREE.DoubleSide })); f.position.set(s * (o.w / 2 + 0.25) + s * 0.22, 1.2, 0); o.g.add(f); o.g.add(box(0.04, 1.3, 0.04, lam('#ffffff'), s * (o.w / 2 + 0.25), 0.65, 0)); }
+      for (const [s, c] of [[-1, '#bd3530'], [1, '#ffffff']]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.3), lam(c, { side: THREE.DoubleSide })); f.position.set(s * (o.w / 2 + 0.25) + s * 0.22, 1.2, 0); o.g.add(f); o.g.add(box(0.04, 1.3, 0.04, lam('#ffffff'), s * (o.w / 2 + 0.25), 0.65, 0)); }
       return placeObstacle(o, q.x, q.z, q.yaw, { type: 'xc', course: 'terep', num: i + 1, show: false });
     });
     const s0 = pt(4 * Math.PI / 180), f0 = pt(345 * Math.PI / 180);
-    P.courses.push({ key: 'terep', name: 'Terepugratás', jumps, start: makeGate(s0.x, s0.z, s0.yaw, 'START', '#2e9a48'), finish: makeGate(f0.x, f0.z, f0.yaw, 'CÉL', '#d8312c'),
+    P.courses.push({ key: 'terep', name: 'Terepugratás', jumps, start: makeGate(s0.x, s0.z, s0.yaw, 'START', '#35804a'), finish: makeGate(f0.x, f0.z, f0.yaw, 'CÉL', '#bd3530'),
       inside: (x, z) => Math.hypot(x - X.x, z - X.z) < X.r + 25, x: X.x, z: X.z });
   }
   P.course = P.courses[0].jumps; P.startGate = P.courses[0].start; P.finishGate = P.courses[0].finish;
@@ -556,7 +556,7 @@ export function buildProps(world, scene) {
   }
 
   // ---------- tanya: ház, csűr, kerítések, kút, birkakarám ----------
-  const building = (x, z, yaw, { w, d, h, rise, wall = '#f1e9d8', roof = '#a8402e', door = '#7b4a2a' }) => {
+  const building = (x, z, yaw, { w, d, h, rise, wall = '#f1e9d8', roof = '#94503f', door = '#7b4a2a' }) => {
     const g = new THREE.Group(); g.position.set(x, world.heightAt(x, z) - 0.05, z); g.rotation.y = yaw; G.add(g);
     g.add(box(w, h, d, lam(wall), 0, h / 2, 0));
     g.add(box(w + 0.08, 0.5, d + 0.08, lam('#8c8475'), 0, 0.25, 0));
@@ -574,8 +574,8 @@ export function buildProps(world, scene) {
     return g;
   };
   P.smokes = [];
-  { const hg = building(REG.farm.x, REG.farm.z, Math.PI, { w: 10, d: 6.5, h: 3.2, rise: 2.3, wall: '#f8ecd4', roof: '#d0583c' }); hg.add(box(0.7, 1.6, 0.7, lam('#8c4a3a'), 2.5, 5.3, -1)); hg.updateMatrixWorld(true); const sp = hg.localToWorld(new THREE.Vector3(2.5, 6.25, -1)); P.smokes.push(new Smoke(G, sp.x, sp.y, sp.z)); }
-  building(REG.farm.x + 13, REG.farm.z - 10, -Math.PI / 2, { w: 9, d: 7, h: 4, rise: 2.8, wall: '#9a4d36', roof: '#5f5a55', door: '#5d3b25' });
+  { const hg = building(REG.farm.x, REG.farm.z, Math.PI, { w: 10, d: 6.5, h: 3.2, rise: 2.3, wall: '#ebe1cd', roof: '#a35c44' }); hg.add(box(0.7, 1.6, 0.7, lam('#8c4a3a'), 2.5, 5.3, -1)); hg.updateMatrixWorld(true); const sp = hg.localToWorld(new THREE.Vector3(2.5, 6.25, -1)); P.smokes.push(new Smoke(G, sp.x, sp.y, sp.z)); }
+  building(REG.farm.x + 13, REG.farm.z - 10, -Math.PI / 2, { w: 9, d: 7, h: 4, rise: 2.8, wall: '#8a5242', roof: '#5f5a55', door: '#5d3b25' });
   const fenceLine = (pts2, { h = 1.0, color = '#8a6440', gaps = [] } = {}) => {
     const pm = lam(color);
     for (let i = 0; i < pts2.length - 1; i++) {
@@ -598,11 +598,11 @@ export function buildProps(world, scene) {
   { const wx = REG.farm.x - 9, wz = REG.farm.z - 6, wy = world.heightAt(wx, wz); // kút
     const wl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.8, 0.8, 16, 1, true), stoneM); wl.position.set(wx, wy + 0.4, wz); wl.castShadow = true; G.add(wl);
     for (const s2 of [-1, 1]) G.add(box(0.1, 1.7, 0.1, darkWood, wx + s2 * 0.7, wy + 0.85, wz));
-    const wr = roofMats(['#d0583c']); for (const s2 of [-1, 1]) { const rf = box(1.8, 0.07, 0.95, wr[0], wx, wy + 1.92, wz + s2 * 0.38); rf.rotation.x = s2 * 0.62; G.add(rf); }
+    const wr = roofMats(['#a35c44']); for (const s2 of [-1, 1]) { const rf = box(1.8, 0.07, 0.95, wr[0], wx, wy + 1.92, wz + s2 * 0.38); rf.rotation.x = s2 * 0.62; G.add(rf); }
     G.add(box(0.08, 0.08, 1.6, darkWood, wx, wy + 2.18, wz)); { const bk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.26, 7), lam('#7a4e2c')); bk.position.set(wx + 0.2, wy + 1.15, wz); G.add(bk); }
     world.addCircle(wx, wz, 0.9, 99); }
   for (const [x, z, a] of [[REG.farm.x + 6, REG.farm.z + 8, 0.2], [REG.farm.x + 8.5, REG.farm.z + 7.2, 1.3], [130, 270, 0.7]]) {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.2, 16), lam("#cfae5c", { map: P.hayMat.map })); c.rotation.z = Math.PI / 2; c.rotation.y = a;
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.2, 16), lam("#d9c79a", { map: P.hayMat.map })); c.rotation.z = Math.PI / 2; c.rotation.y = a;
     c.position.set(x, world.heightAt(x, z) + 0.74, z); c.castShadow = true; G.add(c); world.addCircle(x, z, 0.85, 1.4);
   }
   // útjelző tábla az otthon szélén
@@ -627,7 +627,7 @@ export function buildProps(world, scene) {
     for (let i = 0; i < 8; i++) { if (i === 3) continue; const a = i / 8 * Math.PI * 2; ruinG.add(box(1.0, 0.9, 0.7, stoneM, -4 + Math.cos(a) * 3.1, 10.4, -4 + Math.sin(a) * 3.1)); }
     world.addCircle(R.x - 4, R.z - 4, 3.6, 99);
     for (const [x, z, s3] of [[3, 4, 0.7], [5, -2, 0.5], [-1, 6, 0.6], [7, 3, 0.45]]) { const rb = new THREE.Mesh(new THREE.DodecahedronGeometry(s3, 0), stoneM); rb.position.set(x, s3 * 0.5, z); rb.rotation.set(rnd(), rnd(), rnd()); rb.castShadow = true; ruinG.add(rb); world.addCircle(R.x + x, R.z + z, s3, s3 * 0.8); }
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8), lam('#d8312c', { side: THREE.DoubleSide })); flag.position.set(-4 + 0.7, 12.6, -4); flag.userData.dynamic = true; ruinG.add(flag); ruinG.add(box(0.07, 2.6, 0.07, darkWood, -4, 11.6, -4));
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8), lam('#bd3530', { side: THREE.DoubleSide })); flag.position.set(-4 + 0.7, 12.6, -4); flag.userData.dynamic = true; ruinG.add(flag); ruinG.add(box(0.07, 2.6, 0.07, darkWood, -4, 11.6, -4));
     P.flag = flag;
   }
 
@@ -734,9 +734,9 @@ export function buildProps(world, scene) {
     pick(() => { const a = r() * 6.28, d = LAKE.r * (0.62 + r() * 0.3); const x = LAKE.x + Math.cos(a) * d, z = LAKE.z + Math.sin(a) * d; const h = world.heightAt(x, z); return h < WATER - 0.15 && h > WATER - 1.05 ? { x, z, sp: 'tavirozsa' } : null; }, 3);
     items.forEach((it, i) => {
       const F = P.FLOWERS[it.sp], g = new THREE.Group(); it.id = i; it.taken = false;
-      const pm = lam(F.petal, { emissive: F.petal, emissiveIntensity: 0.12 }), cm = lam(F.center), stem = lam('#4f7a32');
+      const pm = lam(F.petal, { emissive: F.petal, emissiveIntensity: 0.12 }), cm = lam(F.center), stem = lam('#5a7340');
       if (F.lily) {
-        const pad = new THREE.Mesh(new THREE.CircleGeometry(0.55, 18, 0.3, Math.PI * 2 - 0.4), lam('#3f7a3a', { side: THREE.DoubleSide })); pad.rotation.x = -Math.PI / 2; g.add(pad);
+        const pad = new THREE.Mesh(new THREE.CircleGeometry(0.55, 18, 0.3, Math.PI * 2 - 0.4), lam('#4d6f44', { side: THREE.DoubleSide })); pad.rotation.x = -Math.PI / 2; g.add(pad);
         for (let k2 = 0; k2 < 8; k2++) { const a = k2 / 8 * 6.28, pe = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), pm); pe.scale.set(1.6, 0.5, 0.7); pe.position.set(Math.cos(a) * 0.14, 0.1, Math.sin(a) * 0.14); pe.rotation.y = -a; g.add(pe); }
         const ce = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), cm); ce.position.y = 0.14; g.add(ce);
         it.y = WATER + 0.02;

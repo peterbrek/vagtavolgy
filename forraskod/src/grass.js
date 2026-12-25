@@ -45,7 +45,7 @@ export class Grass {
     this.flowers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.flowers.frustumCulled = false; this.flowers.count = 0; this.flowers.setColorAt(0, new THREE.Color()); this.flowers.matrixAutoUpdate = false;
     this.group.add(this.flowers);
-    this.fcols = ['#ffffff', '#f6e04a', '#e9548c', '#a77be0', '#ff8a3d', '#f4f1de', '#5d8ff0'].map((c) => new THREE.Color(c));
+    this.fcols = ['#ffffff', '#e8cf4a', '#cf6d92', '#9a80c4', '#df8f4c', '#f0ecdc', '#6f8fcf'].map((c) => new THREE.Color(c));
     this.dirtyF = false;
   }
 

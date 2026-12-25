@@ -50,7 +50,7 @@ export function roofRows(parent, { cx = 0, cz = 0, width, half, rise, y0, rows =
 }
 
 // Kéményfüst: felszálló, növő, majd zsugorodó pamacsok (egy rajzhívás)
-const SMOKE_MAT = new THREE.MeshLambertMaterial({ color: '#f2f2ee', flatShading: false, transparent: true, opacity: 0.62, depthWrite: false });
+const SMOKE_MAT = new THREE.MeshLambertMaterial({ color: '#dcdcda', flatShading: false, transparent: true, opacity: 0.4, depthWrite: false });
 export class Smoke {
   constructor(parent, x, y, z, n = 6) {
     this.n = n; this.base = new THREE.Vector3(x, y, z);
@@ -72,7 +72,7 @@ export class Smoke {
 }
 
 // Zászlófüzér: a pontok között belógó zsinór, rajta színes háromszögek
-const BUNT = ['#e8453c', '#f2c33a', '#2f8fd6', '#43a85a', '#f27aaa', '#8a55d0', '#ff8a3d'];
+const BUNT = ['#c94a42', '#dcb44a', '#4583b4', '#569462', '#d4829f', '#7d62ab', '#d98a4e'];
 export function bunting(parent, pts, { sag = 0.45, step = 0.55, size = 0.34, seed = 3 } = {}) {
   const r = mulberry32(seed), V = THREE.Vector3, pos = [], col = [], c = new THREE.Color();
   const linePts = [];
@@ -99,7 +99,7 @@ export function bunting(parent, pts, { sag = 0.45, step = 0.55, size = 0.34, see
 
 // Futórózsa a falon: zöld lombcsomók, rajta rózsaszín és piros virágok
 export function climbingRose(parent, x, y0, z, { h = 2.2, nx = 0, nz = 1, seed = 5 } = {}) {
-  const r = mulberry32(seed), leafM = L('#4f9a3f'), fl = [L('#f27aaa'), L('#e8453c')];
+  const r = mulberry32(seed), leafM = L('#56733f'), fl = [L('#f27aaa'), L('#e8453c')];
   for (let k = 0; k < 6; k++) {
     const yy = y0 + 0.2 + (k / 5) * h, side = (r() - 0.5) * 0.5;
     const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22 + r() * 0.12, 2), leafM);
@@ -114,8 +114,8 @@ export function climbingRose(parent, x, y0, z, { h = 2.2, nx = 0, nz = 1, seed =
 // virágcserép
 export function flowerPot(parent, x, y, z, s = 1, seed = 7) {
   const r = mulberry32(seed);
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.32 * s, 14), L('#c8693f')); pot.position.set(x, y + 0.16 * s, z); pot.castShadow = true; parent.add(pot);
-  const g = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 * s, 2), L('#4f9a3f')); g.position.set(x, y + 0.42 * s, z); g.scale.y = 0.8; parent.add(g);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.32 * s, 14), L('#ae6a4c')); pot.position.set(x, y + 0.16 * s, z); pot.castShadow = true; parent.add(pot);
+  const g = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 * s, 2), L('#56733f')); g.position.set(x, y + 0.42 * s, z); g.scale.y = 0.8; parent.add(g);
   const cs = [L('#f2c33a'), L('#f27aaa'), L('#ffffff'), L('#e8453c')];
   for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07 * s, 1), cs[Math.floor(r() * 4)]); const a = k / 5 * 6.28; f.position.set(x + Math.cos(a) * 0.17 * s, y + (0.5 + r() * 0.1) * s, z + Math.sin(a) * 0.17 * s); parent.add(f); }
 }
