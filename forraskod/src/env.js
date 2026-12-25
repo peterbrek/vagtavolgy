@@ -62,7 +62,7 @@ export class Env {
     this.sunDir = new THREE.Vector3().copy(new THREE.Vector3(0.55, 0.64, 0.42)).normalize(); this.moonDir = new THREE.Vector3(0, 1, 0); this.lightDir = new THREE.Vector3();
     this.night = 0; this.day = 1; this.season = 'nyar'; this.cur = { snow: 0, aut: 0, spring: 0, bare: 0, ice: 0, tint: new THREE.Color(1, 1, 1) };
     this.tmpC = new THREE.Color(); this.tmpC2 = new THREE.Color();
-    this.fw = {}; this._pe = {}; this._pm = {}; this.postFw = false; // postFw: a festett köd az utófeldolgozásban készül (Normál/Szép), különben a sima köd veszi át a színeit
+    this.fw = {}; this._pe = {}; this._pm = {}; 
     this.buildSky();
     // évszak-árnyalás a terepre, fákra, tetőkre
     this.seasonize(world.terrain.material, 'ground');
@@ -215,8 +215,8 @@ export class Env {
     const W = this.world, hor = W.horizon;
     hor.copy(F.fMid);
     const fog = this.scene.fog;
-    // halvány alapköd (a távoli hegyek kifakulnak), erre jön Normál/Szép grafikán a rétegzett színes köd
-    if (fog) { fog.color.copy(F.fFar).lerp(F.hor, 0.5); if (this.postFw) { fog.near = 90; fog.far = 520; } else { fog.color.lerp(F.fMid, 0.35); fog.near = 50; fog.far = 430; } }
+    // halvány alapköd (a távoli hegyek kifakulnak), erre jön az utófeldolgozásban a rétegzett színes köd
+    if (fog) { fog.color.copy(F.fFar).lerp(F.hor, 0.5); fog.near = 90; fog.far = 520; }
     if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(hor);
     // fények
     const sun = this.sun, sunI = F.sunI * smoothstep(-0.02, 0.12, sinE), moonI = 0.7 * (1 - smoothstep(-0.12, 0.03, sinE));
@@ -226,7 +226,7 @@ export class Env {
     sun.color.copy(useSun ? F.sun : this.tmpC.set('#a9bdf0').lerp(F.sun, 0.25));
     const tx = Math.round(focus.x / 0.5) * 0.5, tz = Math.round(focus.z / 0.5) * 0.5;
     sun.target.position.set(tx, W.heightAt(tx, tz), tz); sun.position.copy(sun.target.position).addScaledVector(this.lightDir, 90);
-    this.hemi.intensity = F.hemiI;
+    this.hemi.intensity = F.hemiI * (1 + (lerp(1.0, 2.0, D) * (1 - smoothstep(0.16, 0.46, sinE)) + 3.4 * tw) * (1 - 0.85 * this.cur.snow)); // alacsony napállásnál több derítés: este se legyen fekete a rét
     this.hemi.color.copy(F.hemi);
     this.hemi.groundColor.copy(F.hemiG); if (this.season === 'tel') this.hemi.groundColor.lerp(this.tmpC.set('#b4bccb'), 0.6 * D);
     this.renderer.toneMappingExposure = F.ex;

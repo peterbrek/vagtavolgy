@@ -99,22 +99,24 @@ const APPLE = {
   trunk: [0.16, 0.26, 2.3], br: 0.75, center: 3.0, seed: 48, quads: 12,
   clusters: [[1.6, 0, 3.4, 0], [1.3, 1.1, 2.9, 0.3], [1.3, -1.0, 3.0, -0.4], [1.15, 0.3, 4.1, -0.3], [1.1, -0.5, 2.7, 1.0], [1.05, 0.6, 2.8, -1.0]],
 };
-function decGeo(P = DEC) {
+// far: a távoli fák változata: kevesebb, nagyobb levélkártya, mellékágak nélkül
+function decGeo(P = DEC, far = false) {
   const B = new Builder(), r = mulberry32(P.seed), V = THREE.Vector3;
-  const t = new THREE.CylinderGeometry(P.trunk[0], P.trunk[1], P.trunk[2], 8, 1, true); t.translate(0, P.trunk[2] / 2, 0); B.addGeo(t, 0.95);
-  for (const [rx, rz, y, len] of [[0.75, 0.2, 3.0, 1.9], [-0.7, -0.4, 3.3, 1.7], [0.3, -0.9, 3.6, 1.5], [-0.2, 0.8, 3.9, 1.4]]) {
-    const b = new THREE.CylinderGeometry(0.06 * P.br, 0.12 * P.br, len * P.br, 6, 1, true); b.translate(0, len * P.br / 2, 0); b.rotateZ(rx); b.rotateX(rz); b.translate(0, y * P.trunk[2] / 3.8, 0); B.addGeo(b, 0.95);
+  const t = new THREE.CylinderGeometry(P.trunk[0], P.trunk[1], P.trunk[2], far ? 5 : 8, 1, true); t.translate(0, P.trunk[2] / 2, 0); B.addGeo(t, 0.95);
+  for (const [rx, rz, y, len] of far ? [[0.75, 0.2, 3.0, 1.9], [-0.7, -0.4, 3.3, 1.7]] : [[0.75, 0.2, 3.0, 1.9], [-0.7, -0.4, 3.3, 1.7], [0.3, -0.9, 3.6, 1.5], [-0.2, 0.8, 3.9, 1.4]]) {
+    const b = new THREE.CylinderGeometry(0.06 * P.br, 0.12 * P.br, len * P.br, far ? 3 : 6, 1, true); b.translate(0, len * P.br / 2, 0); b.rotateZ(rx); b.rotateX(rz); b.translate(0, y * P.trunk[2] / 3.8, 0); B.addGeo(b, 0.95);
   }
   const center = new V(0, P.center, 0);
   const clusters = P.clusters;
   for (const [R, cx, cy, cz] of clusters) {
     const C = new V(cx, cy, cz);
-    for (let k = 0; k < P.quads; k++) {
+    for (let k = 0, K = far ? Math.round(P.quads / 3) : P.quads; k < K; k++) {
       const d = new V(r() * 2 - 1, r() * 1.6 - 0.6, r() * 2 - 1).normalize();
+      if (far) { const a = (k / K) * 6.283 + R * 5; d.set(Math.cos(a), k % 2 ? 0.55 : -0.1, Math.sin(a)).normalize(); }
       const q = C.clone().addScaledVector(d, R * (0.35 + r() * 0.35));
       const n = d.clone().add(new V(r() - 0.5, r() - 0.5, r() - 0.5)).normalize();
       const t1 = new V().crossVectors(n, Math.abs(n.y) > 0.9 ? new V(1, 0, 0) : new V(0, 1, 0)).normalize(), t2 = new V().crossVectors(n, t1);
-      const s = R * (1.05 + r() * 0.35) / 2;
+      const s = R * (far ? 1.5 : 1.05 + r() * 0.35) / 2;
       const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => q.clone().addScaledVector(t1, a * s).addScaledVector(t2, b * s));
       const ns = cs.map((p) => p.clone().sub(center).normalize().add(new V(0, 0.45, 0)).normalize());
       const shade = cs.map((p) => Math.min(1.15, 0.62 + Math.max(0, (p.y - P.center + 1.6) / 3.6) * 0.45 + p.clone().sub(center).length() / 3.2 * 0.18));
@@ -124,23 +126,24 @@ function decGeo(P = DEC) {
   return B.geo();
 }
 
-function conGeo() {
+function conGeo(far = false) {
   const B = new Builder(), r = mulberry32(77), V = THREE.Vector3;
   // az alsó ágak lovasmagasság fölött kezdődnek, hogy át lehessen lovagolni a fák között
-  const t = new THREE.CylinderGeometry(0.1, 0.29, 10.8, 7, 1, true); t.translate(0, 5.4, 0); B.addGeo(t, 0.9);
+  const t = new THREE.CylinderGeometry(0.1, 0.29, 10.8, far ? 4 : 7, 1, true); t.translate(0, 5.4, 0); B.addGeo(t, 0.9);
   const tiers = 8;
   for (let i = 0; i < tiers; i++) {
-    const y = 2.85 + i * 0.98, R = 2.5 * (1 - i / (tiers + 0.6)) + 0.35, n = 9 - Math.floor(i / 3);
+    const y = 2.85 + i * 0.98, R = 2.5 * (1 - i / (tiers + 0.6)) + 0.35, n = far ? 5 : 9 - Math.floor(i / 3);
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + i * 0.7 + r() * 0.3;
       const out = new V(Math.cos(a), 0, Math.sin(a)), side = new V(-Math.sin(a), 0, Math.cos(a));
-      const droop = R * ((i < 2 ? 0.3 : 0.38) + r() * 0.1), w = R * 0.42 + 0.15;
+      const droop = R * ((i < 2 ? 0.3 : 0.38) + r() * 0.1), w = (R * 0.42 + 0.15) * (far ? 1.45 : 1);
       const p0 = new V(0, y, 0).addScaledVector(out, 0.12), p1 = new V(0, y - droop, 0).addScaledVector(out, R);
       const shade0 = 0.55 + i / tiers * 0.35, shade1 = 0.85 + i / tiers * 0.3;
       const nUp = out.clone().multiplyScalar(0.55).add(new V(0, 0.85, 0)).normalize();
       // vízszintes ág
       B.quad(p0.clone().addScaledVector(side, -w * 0.35), p1.clone().addScaledVector(side, -w), p1.clone().addScaledVector(side, w), p0.clone().addScaledVector(side, w * 0.35),
         nUp, nUp, nUp, nUp, [[0, 0.1], [LEAF_U1, 0.0], [LEAF_U1, 1.0], [0, 0.9]], [shade0, shade1, shade1, shade0]);
+      if (far) continue;
       // függőleges kereszt-ág
       const upv = new V(0, 1, 0), nOut = out.clone().add(new V(0, 0.4, 0)).normalize();
       B.quad(p0.clone().addScaledVector(upv, -w * 0.3), p1.clone().addScaledVector(upv, -w * 0.7), p1.clone().addScaledVector(upv, w * 0.55), p0.clone().addScaledVector(upv, w * 0.3),
@@ -174,6 +177,7 @@ export function makeTreeAssets(uTime) {
   };
   return {
     dec: decGeo(DEC), con: conGeo(), birch: decGeo(BIRCH), apple: decGeo(APPLE),
+    far: { dec: decGeo(DEC, true), con: conGeo(true), birch: decGeo(BIRCH, true), apple: decGeo(APPLE, true) },
     decMat: mk(atlas('leaf')), conMat: mk(atlas('needle')), autMat: mk(atlas('aut')), birchMat: mk(atlas('birch')), appleMat: mk(atlas('apple')),
   };
 }

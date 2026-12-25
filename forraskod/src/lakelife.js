@@ -201,6 +201,8 @@ export class LakeLife {
     this.clowns = []; this.anem.forEach((a, ai) => { for (let i = 0; i < 3; i++) this.clowns.push({ K: this.kinds.clown, id: this.kinds.clown.n++, a, ph: rnd() * 6.28, r: 0.35 + rnd() * 0.45, w: (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.5), hide: 0, x: a.x, y: a.top, z: a.z, yaw: 0, s: i === 0 ? 1.15 : 0.85 + rnd() * 0.15, ai }); });
 
     for (const o of [this.weed, this.anemMesh, this.stars, this.seahorse]) o.frustumCulled = false;
+    // a tó egészére közös vágógömb: ha a kamera másfelé néz, semmi sem rajzolódik
+    const bs = new THREE.Sphere(new THREE.Vector3(LAKE.x, WATER - 4, LAKE.z), LAKE.r + 8); G.traverse((o) => { if (o.isMesh) { o.matrixAutoUpdate = false; if (o.isInstancedMesh) { o.boundingSphere = bs; o.frustumCulled = true; } } });
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3();
     this.update(0.016, 0, null, true, []);
   }

@@ -31,7 +31,7 @@ Az app egyetlen statikus weboldal. Nincs szükség szerverre, fiókra vagy telep
 - **Gondozás az istállónál:** széna, víz, zab, alma, répa, csutakolás (ujjal kell húzni a lovon), patakaparás, simogatás.
 - **Felszerelés:** nyereg, kantár, nyeregalátét, fásli és takaró, többféle színben.
 - **Kinézet:** a ló neve és szőrszíne (pej, sárga, fekete, szürke, almásszürke, palomino, tarka), hóka, fehér zokni, valamint a lovas kabátja, sisakja és haja.
-- **Grafika:** stilizált realizmus festett, a Firewatch hangulatát idéző színekkel (mint a Monstervölgyben). Kidolgozott, textúrázott modellek: fényes szőrű ló szálas sörénnyel és farokkal, részletes lovas, lombos és tűlevelű fák, textúrázott talaj, fű, víz, puha felhők, zsindelyes tetők. A távoli tájat napszak szerint színes pára tölti ki, így a dombok és hegyek rétegesen halványulnak; a napfény meleg, az árnyékok hűvös, kékes-lilás tónusúak; reggel rózsaszínes, nappal kékeszöld, este narancsos, éjjel mélykék színek. Mesés épületek: favázas ház cserépsoros tetővel, füstölgő kéménnyel, futórózsával és léckerítéses virágágyásokkal; piros istálló kupolával és lovas szélkakassal; zászlófüzérek az udvaron és a díjugrató pályánál.
+- **Grafika:** stilizált realizmus festett, a Firewatch hangulatát idéző színekkel (mint a Monstervölgyben). Kidolgozott, textúrázott modellek: fényes szőrű ló szálas sörénnyel és farokkal, részletes lovas, lombos és tűlevelű fák, textúrázott talaj, fű, víz, puha felhők, zsindelyes tetők. A távoli tájat napszak szerint színes pára tölti ki, így a dombok és hegyek rétegesen halványulnak; a napfény meleg, az árnyékok hűvös, kékes-lilás tónusúak; reggel rózsaszínes, nappal kékeszöld, este narancsos, éjjel mélykék színek. Napkeltekor és alkonyatkor a rét is kap derítést, így sötétedésben is látszik, merre mész. Mesés épületek: favázas ház cserépsoros tetővel, füstölgő kéménnyel, futórózsával és léckerítéses virágágyásokkal; piros istálló kupolával és lovas szélkakassal; zászlófüzérek az udvaron és a díjugrató pályánál.
 - **Gyűjtenivalók:** 40 aranypatkó (télen helyettük 40 ajándék; darabja 5 érme), 6 féle ritka virág (pipacs, búzavirág, harangvirág, gyöngyvirág, havasi gyopár, tavirózsa, mindből 3), 12 felfedezhető hely (darabja 10 érme), valamint alma az almáskertben és répa a veteményesben. Az alma és a répa újranő, a lovad megeheti, egy almával pedig vadló barátot szerezhetsz.
 - **Gyűjtemény** a menüben: patkók, ajándékok, virágok, felfedezések, készlet és vadló barátok.
 
@@ -78,7 +78,19 @@ Hang csak akkor szól, ha a telefon nincs némítva (a némító kapcsoló a web
 
 ## Grafika és sebesség
 
-A menüben (☰ gomb) a **Grafika** beállítás háromállású: *Gyors*, *Normál* és *Szép*. Telefonon a *Normál* az alapértelmezett. A *Normál* és a *Szép* módban ragyogás, élsimítás, színkorrekció és rétegzett színes pára is van; a *Gyors* ezeket kikapcsolja (a pára helyett egyszerűbb köd veszi át a színeit), és kisebb körzetben rajzol füvet. Ha a játék akadozik, magától csökkenti a felbontást, szükség esetén *Gyors* módra vált. iPhone 11-től felfelé a *Normál* mód folyamatosan fut.
+A menüben (☰ gomb) a **Grafika** beállítás háromállású: *Gyors*, *Normál* és *Szép*. Telefonon a *Normál* az alapértelmezett. A festett színek és a rétegzett pára mindhárom módban megvannak. A *Gyors* mód a ragyogást hagyja el, kisebb körzetben rajzol füvet, és alacsonyabb felbontással dolgozik; a *Szép* a legélesebb.
+
+**Automatikus felbontás.** A játék figyeli, mennyire folyamatos a kép. Ha akadozik, kicsit csökkenti a felbontást; ha tartósan bőven belefér, kicsit növeli, így élesebb lesz a kép. A bevált értéket megjegyzi a következő indításra. Ha a telefon energiatakarékos módban 30 képkockára fogja vissza a játékot, azt felismeri, és nem rontja feleslegesen a képet. Ha a legkisebb felbontás is kevés, *Gyors* módra vált, és ezt kiírja.
+
+**Mitől gyors?** (a látvány közben gyakorlatilag ugyanaz)
+
+- A ló és a lovas sok kis darabja egy-egy közös hálóvá olvad össze, a mozgásuk változatlan.
+- Az épületek, kerítések, akadályok és díszek területenként egyben rajzolódnak.
+- A távoli fák, a távoli domboldalak és a távoli fű egyszerűbb formát kapnak, közelről a részletes változat látszik.
+- A házban csak az rajzolódik ki a kinti világból, ami az ajtón át látszik; a tó élővilága csak a tó közelében mozog.
+- Az utófeldolgozás feleannyi lépésből áll: a pára, a színek és a víz alatti kép egyetlen menetben készül.
+- A később felbukkanó dolgok (vadlovak, delfinek, karácsonyi díszek) előre betöltődnek, így nem akad meg a kép, amikor először látszanak.
+- Nyitott menü mögött ritkábban rajzol, ez kíméli az akkumulátort.
 
 ## Mentés
 

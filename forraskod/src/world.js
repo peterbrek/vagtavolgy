@@ -296,17 +296,12 @@ export class World {
       col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
       uv[k * 2] = x / 5; uv[k * 2 + 1] = z / 5;
     }
-    const idx = new Uint32Array(SEG * SEG * 6); let n = 0;
-    for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) {
-      const A = j * G + i, B = (j + 1) * G + i, C = j * G + i + 1, D = (j + 1) * G + i + 1;
-      idx[n++] = A; idx[n++] = B; idx[n++] = C; idx[n++] = C; idx[n++] = B; idx[n++] = D;
+    // normálisok közvetlenül a magasságrácsból
+    const nor = new Float32Array(G * G * 3), Hh = (i, j) => this.H[clamp(j, 0, SEG) * G + clamp(i, 0, SEG)];
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+      const nx = Hh(i - 1, j) - Hh(i + 1, j), nz = Hh(i, j - 1) - Hh(i, j + 1), ny = 2 * CELL, l = Math.hypot(nx, ny, nz), k = (j * G + i) * 3;
+      nor[k] = nx / l; nor[k + 1] = ny / l; nor[k + 2] = nz / l;
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.computeVertexNormals();
     const detail = canvasTexture(256, 256, (ctx, w, h) => {
       const img = ctx.createImageData(w, h); const r = mulberry32(5);
       for (let i = 0; i < w * h; i++) { const v = 200 + r() * 55; img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
@@ -316,9 +311,38 @@ export class World {
     detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
     detail.anisotropy = 4;
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: detail });
-    this.terrain = new THREE.Mesh(g, mat);
-    this.terrain.receiveShadow = true;
-    this.group.add(this.terrain);
+    // 5×5 mező közös csúcspontokkal: csak a látható mezők rajzolódnak ki, a távoliak ritkább hálóval.
+    // A mezők széle mindig teljes sűrűségű, ezért a különböző részletességű szomszédok között nincs rés.
+    this.terrain = new THREE.Group(); this.terrain.material = mat; this.group.add(this.terrain); this.fields = [];
+    const at = { position: new THREE.BufferAttribute(pos, 3), color: new THREE.BufferAttribute(col, 3), uv: new THREE.BufferAttribute(uv, 2), normal: new THREE.BufferAttribute(nor, 3) };
+    const T = 64, lodIndex = (i0, j0, st) => {
+      const a = [], V = (i, j) => (j0 + j) * G + i0 + i;
+      const lo = st === 1 ? 0 : st, hi = st === 1 ? T : T - st;
+      for (let j = lo; j < hi; j += st) for (let i = lo; i < hi; i += st) { const A = V(i, j), B = V(i, j + st), C = V(i + st, j), D = V(i + st, j + st); a.push(A, B, C, C, B, D); }
+      if (st > 1) { // szegély: kívül minden csúcs, belül csak minden st-edik
+        const side = (O, I, flip) => { // O(k): külső él, I(k): belső él (st-re kerekítve, a sarkokon levágva)
+          const tri = (x, y, z) => (flip ? a.push(x, z, y) : a.push(x, y, z)), In = (k) => I(clamp(k, st, T - st));
+          for (let k = 0; k < T; k += st) { const mid = k + st / 2; for (let q = k; q < k + st; q++) tri(O(q), In(q < mid ? k : k + st), O(q + 1)); if (In(k) !== In(k + st)) tri(O(mid), In(k), In(k + st)); }
+        };
+        side((k) => V(k, 0), (k) => V(k, st), false); side((k) => V(k, T), (k) => V(k, T - st), true);
+        side((k) => V(0, k), (k) => V(st, k), true); side((k) => V(T, k), (k) => V(T - st, k), false);
+      }
+      return new THREE.BufferAttribute(new Uint32Array(a), 1);
+    };
+    for (let j0 = 0; j0 < SEG; j0 += T) for (let i0 = 0; i0 < SEG; i0 += T) {
+      let mn = 1e9, mx = -1e9; for (let j = j0; j <= j0 + T; j++) for (let i = i0; i <= i0 + T; i++) { const h = this.H[j * G + i]; if (h < mn) mn = h; if (h > mx) mx = h; }
+      const x0 = -HALF + i0 * CELL, z0 = -HALF + j0 * CELL, w = T * CELL, bs = new THREE.Box3(new THREE.Vector3(x0, mn, z0), new THREE.Vector3(x0 + w, mx, z0 + w)).getBoundingSphere(new THREE.Sphere());
+      const lods = [1, 2, 4].map((st) => { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(lodIndex(i0, j0, st)); g.boundingSphere = bs; return g; });
+      const m = new THREE.Mesh(lods[0], mat); m.receiveShadow = true; m.matrixAutoUpdate = false; this.terrain.add(m);
+      this.fields.push({ m, lods, x0, z0, w });
+    }
+  }
+  updateTerrain(cam) {
+    for (const f of this.fields) {
+      const dx = Math.max(f.x0 - cam.x, 0, cam.x - f.x0 - f.w), dz = Math.max(f.z0 - cam.z, 0, cam.z - f.z0 - f.w), d = Math.hypot(dx, dz);
+      const l = d < 90 ? 0 : d < 330 ? 1 : 2; if (f.m.geometry !== f.lods[l]) f.m.geometry = f.lods[l];
+      f.m.receiveShadow = d < 60; // árnyék csak a játékos körül van
+    }
   }
 
   // ---------- víz: tó, patak, medence, vízesés ----------
@@ -444,7 +468,7 @@ export class World {
         }`,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), mat);
-    this.sky.frustumCulled = false; this.sky.renderOrder = -1;
+    this.sky.frustumCulled = false; this.sky.renderOrder = 1; // az átlátszatlan tárgyak után: csak a szabadon maradt képpontokat festi ki
     this.scene.add(this.sky);
     const cloudTex = (seed) => canvasTexture(256, 128, (ctx, w, h) => {
       const r = mulberry32(seed);
@@ -575,10 +599,11 @@ export class World {
         const [geo, mat] = TYPES[type];
         const im = new THREE.InstancedMesh(geo, mat, list.length);
         list.forEach((it, k) => { im.setMatrixAt(k, it.m); im.setColorAt(k, it.c); });
-        im.computeBoundingSphere();
+        im.computeBoundingSphere(); im.matrixAutoUpdate = false;
         im.castShadow = false; im.receiveShadow = type === 'rock';
         this.group.add(im);
-        this.chunks.push({ mesh: im, x: cx, z: cz });
+        const fg = TA.far[type === 'aut' ? 'dec' : type];
+        this.chunks.push({ mesh: im, x: cx, z: cz, near: geo, far: fg || geo });
       }
     }
     // árnyékvető proxyk: csak a közeli fák, csak az árnyéktérképbe (1-es réteg)
@@ -650,9 +675,12 @@ export class World {
   }
 
   updateChunks(cam) {
+    this.updateTerrain(cam);
     for (const c of this.chunks) {
       const d = Math.hypot(c.x - cam.x, c.z - cam.z);
       c.mesh.visible = d < 410;
+      const e = Math.hypot(Math.max(Math.abs(c.x - cam.x) - 62.5, 0), Math.max(Math.abs(c.z - cam.z) - 62.5, 0)); // távolság a mező szélétől
+      c.mesh.geometry = e < 85 ? c.near : c.far;
     }
   }
 

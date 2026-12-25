@@ -172,3 +172,14 @@ export function canvasTexture(w, h, draw) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+// egyszerűsítés rácsba gyűjtéssel (távoli változatokhoz): az s méretű kockába eső csúcsok összevonódnak
+export function decimate(g, s) {
+  const p = g.attributes.position, c = g.attributes.color, ix = g.index, n = ix ? ix.count : p.count, map = new Map(), P = [], C = [], W = [], idx = [];
+  const cl = (i) => { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = Math.round(x / s) + ',' + Math.round(y / s) + ',' + Math.round(z / s); let q = map.get(k); if (q === undefined) { map.set(k, q = W.length); W.push(0); P.push(0, 0, 0); C.push(0, 0, 0); }
+    W[q]++; P[q * 3] += x; P[q * 3 + 1] += y; P[q * 3 + 2] += z; if (c) { C[q * 3] += c.getX(i); C[q * 3 + 1] += c.getY(i); C[q * 3 + 2] += c.getZ(i); } return q; };
+  const seen = new Set();
+  for (let t = 0; t < n; t += 3) { const a = cl(ix ? ix.getX(t) : t), b = cl(ix ? ix.getX(t + 1) : t + 1), d = cl(ix ? ix.getX(t + 2) : t + 2); if (a === b || b === d || a === d) continue; const k = [a, b, d].sort((u, v) => u - v).join(); if (seen.has(k)) continue; seen.add(k); idx.push(a, b, d); }
+  for (let i = 0; i < W.length; i++) for (let k = 0; k < 3; k++) { P[i * 3 + k] /= W[i]; C[i * 3 + k] /= W[i]; }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (c) o.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); o.setIndex(idx); o.computeVertexNormals(); return o;
+}

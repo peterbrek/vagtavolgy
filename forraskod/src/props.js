@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture } from './geom.js';
 import { mulberry32, clamp, smoothstep } from './noise.js';
-import { roofMats, roofRows, Smoke, bunting, weatherVane, flowerPot, climbingRose, lam as dl, DECO_VC } from './deco.js';
+import { roofMats, roofRows, Smoke, bunting, weatherVane, flowerPot, climbingRose, lam as dl, ROOF_MATS } from './deco.js';
+import { buildSkins, rigidSkinning } from './skin.js';
 import { STABLE, HOUSE, TIE, ARENA, YARD, WATER, HOME, HALF, REG, LAKE, WATERFALL_T, inRect } from './world.js';
 import { christmasTree, wreath, lightString, snowman, Twinkle } from './xmas.js';
 
@@ -23,48 +24,90 @@ function stripeTex(a, b, n = 6) {
   return t;
 }
 
-// statikus hálók összevonása anyagonként (kevesebb rajzhívás telefonon)
-export function mergeStatic(group) {
-  group.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
-  const byMat = new Map(); const victims = [];
-  // díszek (egyszínű, megosztott anyagok): csúcsszínnel egy hálóba
-  const deco = [];
-  group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.userData.dynamic && !Array.isArray(o.material) && o.material.userData.deco) deco.push(o); });
-  if (deco.length > 1) {
-    const geos = deco.map((m) => {
-      let g = m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); if (g.index) g = g.toNonIndexed();
-      for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
-      if (!g.attributes.normal) g.computeVertexNormals();
-      const c = m.material.color, n = g.attributes.position.count, col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.morphAttributes = {}; return g;
-    });
-    const merged = mergeGeometries(geos);
-    if (merged) { const mesh = new THREE.Mesh(merged, DECO_VC); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); for (const d of deco) d.parent.remove(d); }
+// ---------- statikus hálók összevonása (kevesebb rajzhívás telefonon) ----------
+// Az egyforma típusú anyagok (egyszínűek, vagy ugyanaz a textúrájuk) egyetlen közös anyagot kapnak, a színük csúcsszín lesz.
+// Kimarad, ami menet közben változik: világító (emissive), átlátszó, saját shaderes vagy userData.keep jelű anyag.
+const CANON = new Map();
+function batchKey(m) {
+  if (m.userData.tw) return 'TW|' + m.userData.tw.id; // villogó izzók
+  if (m.transparent || m.opacity < 1 || m.alphaTest > 0 || m.userData.keep || m.userData.season || m.normalMap || m.bumpMap || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null;
+  if (m.emissive && m.emissive.getHex()) return null;
+  const t = m.isMeshLambertMaterial ? 'L' : m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial ? 'S' : null;
+  return t && [t, m.map ? m.map.uuid : '', m.side, m.flatShading ? 1 : 0, m.userData.snow ? 1 : 0].join('|');
+}
+function canonOf(key, m) {
+  let c = CANON.get(key); if (c) return c;
+  if (m.userData.tw) c = m.userData.tw.material();
+  else {
+    const o = { vertexColors: true, map: m.map || null, side: m.side, flatShading: m.flatShading };
+    if (m.isMeshLambertMaterial) c = new THREE.MeshLambertMaterial(o);
+    else { // fényes anyagok: az érdesség és a fémesség csúcsadat (aRM)
+      c = new THREE.MeshStandardMaterial({ ...o, roughness: 1, metalness: 1 }); c.userData.rm = true;
+      c.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute vec2 aRM; varying vec2 vRM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRM = aRM;'); sh.fragmentShader = 'varying vec2 vRM;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;'); };
+      c.customProgramCacheKey = () => 'rm';
+    }
   }
+  c.userData.canon = key; if (m.userData.snow) { c.userData.snow = true; ROOF_MATS.push(c); }
+  CANON.set(key, c); return c;
+}
+// többanyagos háló (farönk: kéreg és bütü) szétbontása, hogy össze lehessen vonni
+function splitGroups(group) {
+  const list = []; group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.userData.dynamic && Array.isArray(o.material)) list.push(o); });
+  for (const m of list) {
+    const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+    for (const gr of m.geometry.groups) {
+      const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = src.attributes[k]; g.setAttribute(k, new THREE.BufferAttribute(a.array.slice(gr.start * a.itemSize, (gr.start + gr.count) * a.itemSize), a.itemSize)); }
+      const n = new THREE.Mesh(g, m.material[gr.materialIndex]); n.castShadow = m.castShadow; n.position.copy(m.position); n.quaternion.copy(m.quaternion); n.scale.copy(m.scale); m.parent.add(n);
+    }
+    m.parent.remove(m);
+  }
+}
+export function mergeStatic(group) {
+  splitGroups(group);
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), sets = new Map();
   group.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.userData.dynamic || Array.isArray(o.material) || o.material === DECO_VC) return;
-    let a = byMat.get(o.material); if (!a) { a = []; byMat.set(o.material, a); } a.push(o); victims.push(o);
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.dynamic || Array.isArray(o.material)) return;
+    const k = o.material.userData.canon || batchKey(o.material) || o.material; let a = sets.get(k); if (!a) sets.set(k, a = []); a.push(o);
   });
-  for (const [mat, list] of byMat) {
-    if (list.length < 2) { const i = victims.indexOf(list[0]); victims.splice(i, 1); continue; }
+  const M = new THREE.Matrix4(), c = new THREE.Color();
+  for (const [k, list] of sets) {
+    if (list.length < 2) continue;
+    const mat = typeof k === 'string' ? canonOf(k, list[0].material) : k, vc = mat.vertexColors;
     const geos = list.map((m) => {
-      let g = m.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+      let g = m.geometry.clone(); g.applyMatrix4(M.multiplyMatrices(inv, m.matrixWorld));
       if (g.index) g = g.toNonIndexed();
-      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+      for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'aRM', 'aPh'].includes(n)) g.deleteAttribute(n);
+      if (!g.attributes.normal) g.computeVertexNormals();
       if (!mat.map && g.attributes.uv) g.deleteAttribute('uv');
       if (mat.map && !g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-      if (!mat.vertexColors && g.attributes.color) g.deleteAttribute('color');
+      if (!vc) { if (g.attributes.color) g.deleteAttribute('color'); }
+      else {
+        const n = g.attributes.position.count, src = m.material.vertexColors && g.attributes.color, col = new Float32Array(n * 3); c.copy(m.material === mat ? mat.color : m.material.color);
+        for (let i = 0; i < n; i++) { col[i * 3] = c.r * (src ? src.getX(i) : 1); col[i * 3 + 1] = c.g * (src ? src.getY(i) : 1); col[i * 3 + 2] = c.b * (src ? src.getZ(i) : 1); }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const add = (name, sz, val) => { if (g.attributes[name]) return; const q = new Float32Array(n * sz); for (let i = 0; i < q.length; i++) q[i] = val[i % sz]; g.setAttribute(name, new THREE.BufferAttribute(q, sz)); };
+        if (mat.userData.rm) add('aRM', 2, [m.material.roughness, m.material.metalness]);
+        if (m.material.userData.tw) add('aPh', 1, [m.material.userData.ph]);
+      }
       g.morphAttributes = {};
       return g;
     });
     const merged = mergeGeometries(geos); if (!merged) continue;
     const mesh = new THREE.Mesh(merged, mat);
-    mesh.castShadow = list.some((m) => m.castShadow); mesh.receiveShadow = true;
+    mesh.castShadow = list.some((m) => m.castShadow); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
     group.add(mesh);
+    for (const v of list) v.parent.remove(v);
   }
-  for (const v of victims) v.parent.remove(v);
+}
+
+// feliratok, számtáblák közös textúrája: egy anyag, egy rajzhívás az összes táblának
+const NUM = { c: null, tex: null, mat: null, n: 0 };
+function numberPlane(size, draw) {
+  if (!NUM.c) { NUM.c = document.createElement('canvas'); NUM.c.width = 1024; NUM.c.height = 512; NUM.tex = new THREE.CanvasTexture(NUM.c); NUM.tex.colorSpace = THREE.SRGBColorSpace; NUM.tex.anisotropy = 4; NUM.mat = new THREE.MeshBasicMaterial({ map: NUM.tex, transparent: true }); }
+  const i = NUM.n++, cx = i % 8, cy = Math.floor(i / 8), ctx = NUM.c.getContext('2d'); ctx.save(); ctx.translate(cx * 128, cy * 128); ctx.beginPath(); ctx.rect(0, 0, 128, 128); ctx.clip(); draw(ctx); ctx.restore(); NUM.tex.needsUpdate = true;
+  const g = new THREE.PlaneGeometry(size, size), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (cx + 0.01 + uv.getX(k) * 0.98) / 8, 1 - (cy + 0.99 - uv.getY(k) * 0.98) / 4);
+  return new THREE.Mesh(g, NUM.mat);
 }
 
 export function buildProps(world, scene) {
@@ -142,7 +185,7 @@ export function buildProps(world, scene) {
       }
     });
     roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping; roofTex.repeat.set(7, 2.2);
-    const roofM = lam('#4f475c'); P.roofMat = roofM; P.roofTex = roofTex;
+    const roofM = lam('#4f475c'); P.roofMat = roofM; roofM.userData.snow = true; P.roofTex = roofTex;
     const half = d / 2 + 0.45, rise = 2.1, len = Math.hypot(half, rise), ang = Math.atan2(rise, half);
     for (const s of [-1, 1]) { const r = box(w + 1.0, 0.16, len, roofM, sx, wh - 0.24 + rise / 2, sz + s * half / 2); r.rotation.x = s * ang; st.add(r); }
     st.add(box(w + 1.05, 0.2, 0.26, lam('#3f384a'), sx, wh - 0.24 + rise + 0.05, sz));
@@ -279,11 +322,13 @@ export function buildProps(world, scene) {
   }
 
   // ---------- akadályok ----------
-  const poleTexCache = {};
+  const poleM = lam('#ffffff', { vertexColors: true }); poleM.onBeforeCompile = rigidSkinning; poleM.customProgramCacheKey = () => 'pole';
+  const poleCache = {}, poleGeo = (ca, cb, W) => poleCache[ca + cb] || (poleCache[ca + cb] = mergeGeometries([...Array(8)].map((_, i) => {
+    const g = new THREE.CylinderGeometry(0.055, 0.055, W / 8, 9, 1, i > 0 && i < 7); g.translate(0, -W / 2 + (i + 0.5) * W / 8, 0); g.rotateZ(Math.PI / 2); g.deleteAttribute('uv');
+    const c = new THREE.Color(i % 2 ? cb : ca), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++) { a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+  })));
   const makeShowJump = (type, h, ca, cb, num) => {
     const g = new THREE.Group(); const poles = [];
-    const key = ca + cb; const tex = poleTexCache[key] || (poleTexCache[key] = stripeTex(ca, cb, 8));
-    const poleM = lam('#ffffff', { map: tex });
     const wingM = lam('#ffffff'), wingC = lam(ca);
     const W = 3.6, d = type === 'oxer' ? 1.0 : 0.25;
     const zs = type === 'oxer' ? [-0.5, 0.5] : [0];
@@ -292,7 +337,7 @@ export function buildProps(world, scene) {
       const wg = box(0.08, h + 0.25, 0.75, wingC, s * 2.35, (h + 0.25) / 2, z); g.add(wg);
       g.add(box(0.1, 0.1, 0.8, wingM, s * 2.35, h + 0.25, z));
     }
-    const pg = new THREE.CylinderGeometry(0.055, 0.055, W, 10); pg.rotateZ(Math.PI / 2);
+    const pg = poleGeo(ca, cb, W);
     const addPole = (y, z) => { const p = new THREE.Mesh(pg, poleM); p.position.set(0, y, z); p.castShadow = true; p.userData.rest = p.position.clone(); p.userData.dynamic = true; g.add(p); poles.push(p); return p; };
     if (type === 'oxer') { addPole(h - 0.08, -0.5); addPole((h - 0.08) * 0.55, -0.5); addPole(h, 0.5); addPole(h * 0.55, 0.5); }
     else { addPole(h, 0); addPole(h * 0.62, 0); addPole(h * 0.3, 0); }
@@ -303,20 +348,21 @@ export function buildProps(world, scene) {
       g.add(box(0.03, 0.5, 0.03, wingM, s * 1.92, h + 0.5, z0));
     }
     if (num) {
-      const nb = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, (ctx) => {
+      const nb = numberPlane(0.5, (ctx) => {
         ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, 7); ctx.fill(); ctx.strokeStyle = '#2e5b8f'; ctx.lineWidth = 8; ctx.stroke();
         ctx.fillStyle = '#2e5b8f'; ctx.font = 'bold 80px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(num), 64, 70);
-      }), transparent: true }));
+      });
       nb.rotation.y = Math.PI; nb.position.set(-2.35, h + 0.62, zs[0] - 0.42); g.add(nb);
     }
     return { g, poles, w: W, d: d + 0.25, h, wings: 2.4 };
   };
 
+  let LOGT = null;
   const makeLog = () => {
     const g = new THREE.Group();
-    const bark = canvasTexture(128, 64, (ctx, W, H) => { ctx.fillStyle = '#6a4a33'; ctx.fillRect(0, 0, W, H); for (let i = 0; i < 70; i++) { ctx.strokeStyle = `rgba(${rnd() < 0.5 ? '40,25,15' : '140,110,80'},0.5)`; ctx.lineWidth = 1 + rnd() * 2; const y = rnd() * H; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y + (rnd() - 0.5) * 6); ctx.stroke(); } });
-    const ring = canvasTexture(64, 64, (ctx) => { ctx.fillStyle = '#c9a774'; ctx.fillRect(0, 0, 64, 64); ctx.strokeStyle = 'rgba(120,80,40,0.6)'; for (let r = 4; r < 32; r += 4) { ctx.beginPath(); ctx.arc(32, 32, r, 0, 7); ctx.stroke(); } });
-    const r = 0.37, L = 4.4;
+    const bark = LOGT ? LOGT[0] : canvasTexture(128, 64, (ctx, W, H) => { ctx.fillStyle = '#6a4a33'; ctx.fillRect(0, 0, W, H); for (let i = 0; i < 70; i++) { ctx.strokeStyle = `rgba(${rnd() < 0.5 ? '40,25,15' : '140,110,80'},0.5)`; ctx.lineWidth = 1 + rnd() * 2; const y = rnd() * H; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y + (rnd() - 0.5) * 6); ctx.stroke(); } });
+    const ring = LOGT ? LOGT[1] : canvasTexture(64, 64, (ctx) => { ctx.fillStyle = '#c9a774'; ctx.fillRect(0, 0, 64, 64); ctx.strokeStyle = 'rgba(120,80,40,0.6)'; for (let r = 4; r < 32; r += 4) { ctx.beginPath(); ctx.arc(32, 32, r, 0, 7); ctx.stroke(); } });
+    LOGT = [bark, ring]; const r = 0.37, L = 4.4;
     const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, L, 14), [lam('#ffffff', { map: bark }), lam('#ffffff', { map: ring }), lam('#ffffff', { map: ring })]);
     c.rotation.z = Math.PI / 2; c.position.y = r; c.castShadow = true; c.receiveShadow = true; g.add(c);
     return { g, poles: [], w: L, d: r * 2, h: r * 2 };
@@ -410,10 +456,10 @@ export function buildProps(world, scene) {
   const numberBoard = (num, color = '#d8312c') => {
     const g = new THREE.Group();
     g.add(box(0.08, 1.5, 0.08, lam('#f4f4f0'), 0, 0.75, 0));
-    const nb = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, (ctx) => {
+    const nb = numberPlane(0.5, (ctx) => {
       ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(4, 4, 120, 120, 18); ctx.fill();
       ctx.fillStyle = '#ffffff'; ctx.font = 'bold 76px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(num), 64, 70);
-    }) }));
+    });
     nb.rotation.y = Math.PI; nb.position.set(0, 1.35, -0.05); g.add(nb);
     return g;
   };
@@ -651,8 +697,7 @@ export function buildProps(world, scene) {
   {
     const X = P.xmas = new THREE.Group(); X.visible = false; G.add(X);
     P.twinkle = new Twinkle(); P.xmasBoxes = [];
-    const tx = -6.3, tz = -29.5, tree = christmasTree(4.6, { seed: 3, twinkle: P.twinkle }); tree.position.set(tx, world.heightAt(tx, tz) + 0.03, tz); X.add(tree);
-    P.xmasSnow = [tree.userData.needle];
+    const tx = -6.3, tz = -29.5, tree = christmasTree(4.6, { seed: 3, twinkle: P.twinkle, snow: true }); tree.position.set(tx, world.heightAt(tx, tz) + 0.03, tz); X.add(tree);
     P.xmasBoxes.push(world.addBox(tx, tz, 0.9, 0.9, 0, 4));
     const sx2 = 7.5, sz2 = -27.2, sm = snowman(); sm.position.set(sx2, world.heightAt(sx2, sz2), sz2); sm.rotation.y = -0.5; X.add(sm);
     P.xmasBoxes.push(world.addBox(sx2, sz2, 0.5, 0.5, 0, 2));
@@ -750,7 +795,7 @@ export function buildProps(world, scene) {
   P.cull = (cam) => {
     const vis = (x, z, r) => Math.abs(x - cam.x) + Math.abs(z - cam.z) < r;
     for (const o of P.obstacles) o.g.visible = vis(o.x, o.z, o.show ? 400 : 300);
-    for (const g of P.gates) g.g.visible = vis(g.x, g.z, 320);
+    for (const z of P.zones) z.g.visible = vis(z.x, z.z, 420);
     for (const f of P.flowers) if (!f.taken) f.g.visible = vis(f.x, f.z, 160);
   };
   P.collectUpdate = (t, cam) => {
@@ -760,11 +805,23 @@ export function buildProps(world, scene) {
   };
 
   // ---------- összevonás ----------
-  for (const o of P.obstacles) mergeStatic(o.g);
-  for (const g of P.gates) mergeStatic(g.g);
+  // a két ugrópálya minden mozdulatlan eleme pályánként egy csoportba kerül, a leverhető rudak egyetlen „csontos” hálóba
+  P.zones = P.courses.map((c) => {
+    const Z = new THREE.Group(); G.add(Z);
+    for (const q of [...c.jumps, c.start, c.finish]) { q.g.updateMatrixWorld(true); const list = []; q.g.traverse((o) => { if (o.isMesh && !o.userData.dynamic) list.push(o); }); for (const m of list) Z.attach(m); }
+    mergeStatic(Z); return { g: Z, x: c.x, z: c.z };
+  });
+  for (const o of P.obstacles) if (!o.course) mergeStatic(o.g);
+  { const poles = P.obstacles.flatMap((o) => o.poles); poleM.shadowSide = THREE.BackSide; buildSkins(G, [{ mat: poleM, meshes: poles, attrs: (m) => ({ color: (i) => { const a = m.geometry.attributes.color; return [a.getX(i), a.getY(i), a.getZ(i)]; } }) }], { center: [ARENA.x, 1, ARENA.z], radius: 52 }); }
   const keep = new Set([...P.flowers.map((f) => f.g), ...P.apples.map((a) => a.mesh), ...P.carrots.map((c) => c.mesh), P.flag]);
-  { const tmp = new THREE.Group(); const kids = G.children.filter((c) => c.isMesh && !c.isInstancedMesh && !keep.has(c)); kids.forEach((k) => tmp.add(k)); mergeStatic(tmp); [...tmp.children].forEach((k) => G.add(k)); }
-  G.children.filter((c) => c.isGroup && !keep.has(c) && !P.obstacles.some((o) => o.g === c) && !P.gates.some((g) => g.g === c)).forEach((c) => mergeStatic(c));
+  // a szabadon álló elemek (kerítések, táblák) 170 m-es mezőnként, hogy a látómezőn kívüliek kimaradjanak
+  const cells = new Map(), ctr = new THREE.Vector3();
+  for (const k of G.children.filter((c) => c.isMesh && !c.isInstancedMesh && !c.isSkinnedMesh && !keep.has(c))) {
+    k.geometry.computeBoundingSphere(); k.updateMatrixWorld(true); ctr.copy(k.geometry.boundingSphere.center).applyMatrix4(k.matrixWorld);
+    const key = Math.floor(ctr.x / 170) + ',' + Math.floor(ctr.z / 170); let g = cells.get(key); if (!g) { cells.set(key, g = new THREE.Group()); } g.add(k);
+  }
+  for (const g of cells.values()) { G.add(g); }
+  G.children.filter((c) => c.isGroup && !keep.has(c) && !P.obstacles.some((o) => o.g === c) && !P.zones.some((z) => z.g === c) && !P.gates.some((g) => g.g === c)).forEach((c) => mergeStatic(c));
 
   // ---------- akadályok animációja ----------
   P.update = (dt, t = 0) => {

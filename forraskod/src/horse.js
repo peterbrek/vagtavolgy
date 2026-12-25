@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { loft, limb, shell, GLSL_NOISE } from './geom.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smoothstep, damp, mulberry32 } from './noise.js';
+import { buildSkins, rigidSkinning, paletteMaterial, partShadow } from './skin.js';
 
 export const COATS = {
   pej: { name: 'Pej', base: '#4d2815', mane: '#16100c', points: '#1a1410' },
@@ -30,56 +31,81 @@ export const GAITS = {
   gallop: { speed: 12.5, f: 2.2, duty: 0.27, lift: 0.3, off: [0.57, 0.45, 0.12, 0], bob1: 0.045, bob2: 0, pitch: 0.06, neck1: 0.09, neck2: 0, carriage: 0.24 },
 };
 
-function coatMaterial(dirtBias, streak = [55, 28, 12], extra = {}) {
+// a ló szőrének közös anyaga: a testrészenkénti különbségek (koszosodás, zokni, szálirány, hóka) csúcsadatok
+function coatMaterial() {
   const u = {
-    uBase: { value: new THREE.Color() }, uPatch: { value: new THREE.Color() }, uPatchAmt: { value: 0 }, uDapple: { value: 0 },
-    uStreak: { value: new THREE.Vector3(...streak) },
-    uDirt: { value: 0 }, uDirtBias: { value: dirtBias }, uBlaze: { value: 0 }, uSock: { value: 0 }, uSockY: { value: -1 },
-    uFace: { value: new THREE.Vector3(0, 1, 0) }, uFaceD: { value: new THREE.Vector3(0, 0, 1) }, uSeed: { value: Math.random() * 10 },
+    uBase: { value: new THREE.Color() }, uBaseL: { value: new THREE.Color() }, uSheenL: { value: new THREE.Color() }, uPatch: { value: new THREE.Color() }, uPatchAmt: { value: 0 }, uDapple: { value: 0 },
+    uDirt: { value: 0 }, uBlaze: { value: 0 }, uSock: { value: 0 }, uFace: { value: new THREE.Vector3(0, 1, 0) }, uFaceD: { value: new THREE.Vector3(0, 0, 1) }, uSeed: { value: Math.random() * 10 },
   };
-  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.52, metalness: 0.0, clearcoat: 0.25, clearcoatRoughness: 0.38, sheen: 0.55, sheenRoughness: 0.45, sheenColor: new THREE.Color('#ffffff'), envMapIntensity: 0.9, ...extra });
+  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.52, metalness: 0.0, clearcoat: 0.25, clearcoatRoughness: 0.38, sheen: 0.55, sheenRoughness: 0.45, sheenColor: new THREE.Color('#ffffff'), envMapIntensity: 0.9 });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = 'varying vec3 vObj;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vObj = position;');
-    sh.fragmentShader = `varying vec3 vObj; uniform vec3 uBase, uPatch, uFace, uFaceD, uStreak; uniform float uPatchAmt, uDapple, uDirt, uDirtBias, uBlaze, uSock, uSockY, uSeed;\n${GLSL_NOISE}\n` +
+    Object.assign(sh.uniforms, u); rigidSkinning(sh);
+    // aK: koszosodás, zokni magassága, alsó láb (0/1), fej (0/1)
+    sh.vertexShader = 'attribute vec4 aK; attribute vec3 aStreak; varying vec3 vObj; varying vec4 vK; varying vec3 vStreak;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vObj = position; vK = aK; vStreak = aStreak;');
+    sh.fragmentShader = `varying vec3 vObj; varying vec4 vK; varying vec3 vStreak; uniform vec3 uBase, uBaseL, uSheenL, uPatch, uFace, uFaceD; uniform float uPatchAmt, uDapple, uDirt, uBlaze, uSock, uSeed;\n${GLSL_NOISE}\n` +
       sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
-        vec3 c = uBase;
+        vec3 c = mix(uBase, uBaseL, step(0.5, vK.z)); float uDirtBias = vK.x;
         float dn = vnoise(vObj*5.0 + uSeed);
         c *= 0.9 + 0.17*dn + 0.05*vnoise(vObj*23.0);
-        c *= 0.93 + 0.1*vnoise(vObj*uStreak + 7.0);
-        if (uDapple > 0.5) { float w = worley(vObj*17.0 + 3.0); float dp = smoothstep(0.62, 0.3, w); float big = smoothstep(0.35, 0.65, vnoise(vObj*2.5 + 9.0));
+        c *= 0.93 + 0.1*vnoise(vObj*vStreak + 7.0);
+        if (uDapple > 0.5 && vK.z < 0.5) { float w = worley(vObj*17.0 + 3.0); float dp = smoothstep(0.62, 0.3, w); float big = smoothstep(0.35, 0.65, vnoise(vObj*2.5 + 9.0));
           c = mix(c, uPatch, clamp(dp*0.85 + big*0.35, 0.0, 1.0)); }
         if (uPatchAmt > 0.5) { float pn = vnoise(vObj*2.1 + 13.0)*0.72 + vnoise(vObj*6.5 + 3.0)*0.28; c = mix(c, uPatch, smoothstep(0.52, 0.57, pn)); }
-        if (uBlaze > 0.5) { float fd = dot(vObj, uFace); float al = dot(vObj, uFaceD);
+        if (uBlaze > 0.5 && vK.w > 0.5) { float fd = dot(vObj, uFace); float al = dot(vObj, uFaceD);
           float wdt = mix(0.055, 0.03, smoothstep(0.08, 0.28, al)) + 0.014*smoothstep(0.36, 0.52, al);
           float bz = smoothstep(wdt, wdt - 0.01, abs(vObj.x)) * smoothstep(-0.05, -0.02, fd) * smoothstep(0.04, 0.08, al) * smoothstep(0.6, 0.5, al);
           c = mix(c, vec3(0.93), bz); }
-        if (uSock > 0.5) { c = mix(c, vec3(0.93), smoothstep(uSockY + 0.02, uSockY - 0.02, vObj.y)); }
-        float dd = vnoise(vObj*24.0)*0.55 + vnoise(vObj*61.0)*0.3 + vnoise(vObj*7.0)*0.15;
-        float th = 1.0 - uDirt*(0.72 + uDirtBias) + clamp(vObj.y, -0.6, 0.5)*0.7;
-        float dm = smoothstep(th, th + 0.12, dd) * step(0.02, uDirt);
-        vec3 dust = mix(vec3(0.19, 0.15, 0.10), vec3(0.09, 0.06, 0.035), clamp(uDirtBias*1.3, 0.0, 1.0));
-        c = mix(c, dust, dm*(0.32 + uDirtBias*0.5));
-        vec4 diffuseColor = vec4(c, opacity);`);
+        if (uSock > 0.5 && vK.z > 0.5) { c = mix(c, vec3(0.93), smoothstep(vK.y + 0.02, vK.y - 0.02, vObj.y)); }
+        if (uDirt > 0.02) {
+          float dd = vnoise(vObj*24.0)*0.55 + vnoise(vObj*61.0)*0.3 + vnoise(vObj*7.0)*0.15;
+          float th = 1.0 - uDirt*(0.72 + uDirtBias) + clamp(vObj.y, -0.6, 0.5)*0.7;
+          float dm = smoothstep(th, th + 0.12, dd);
+          vec3 dust = mix(vec3(0.19, 0.15, 0.10), vec3(0.09, 0.06, 0.035), clamp(uDirtBias*1.3, 0.0, 1.0));
+          c = mix(c, dust, dm*(0.32 + uDirtBias*0.5)); }
+        vec4 diffuseColor = vec4(c, opacity);`)
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n if (vK.z > 0.5) material.sheenColor = uSheenL;');
   };
+  m.customProgramCacheKey = () => 'coat';
   m.userData.u = u;
   return m;
+}
+// sörény, farok, üstök: szálas kártyák és alattuk egy tömör lap (aW.x < 0); a lobogást a csúcsshader számolja
+function hairMaterial(tex) {
+  const u = { uMane: { value: new THREE.Vector3() } };
+  const m = new THREE.MeshStandardMaterial({ color: '#111', map: tex, alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.55, envMapIntensity: 1.2 });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    // aW: típus (0 álló, 3 farok, 1 kártya, -1 lap, -2 álló lap), súly a tőtől a hegyéig, sorszám
+    sh.vertexShader = 'attribute vec3 aW; uniform vec3 uMane; varying float vSheet; varying float vRound;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSheet = step(aW.x, -0.5); vRound = step(2.5, aW.x);
+      if (aW.x > 0.5) { float fl = sin(uMane.x + aW.z * 0.37) * 0.018 * (0.3 + uMane.z) * aW.y; float w2 = aW.y * aW.y; transformed += vec3(fl, uMane.z * 0.07 * w2, -uMane.z * 0.11 * w2 + fl * 0.5); }
+      else if (aW.x < -0.5 && aW.x > -1.5 && aW.y > 0.5) { float fl = sin(uMane.y + aW.z * 0.9) * 0.02 * (0.3 + uMane.z); transformed += vec3(fl, uMane.z * 0.06, -uMane.z * 0.09 + fl); }`);
+    rigidSkinning(sh); partShadow(sh);
+    sh.fragmentShader = 'varying float vSheet; varying float vRound;\n' + sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', 'if (vRound < 0.5) normal *= faceDirection;')) // a farok kerek: a hátlapok normálja is kifelé néz
+      .replace('#include <map_fragment>', '#include <map_fragment>\n if (vSheet > 0.5) diffuseColor = vec4(diffuse * 0.8, 1.0);');
+  };
+  m.customProgramCacheKey = () => 'hair';
+  m.userData.u = u; return m;
 }
 
 const lam = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, ...o });
 
 export class Horse {
-  constructor() {
+  constructor({ tack = true } = {}) {
+    this.hasTack = tack;
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ';
     this.body = new THREE.Group(); this.body.position.y = BODY_Y; this.root.add(this.body);
+    // testrész-címkék (a rajzoláshoz egy közös szőranyag készül): k = [koszosodás, zokni magassága, alsó láb, fej], st = szálirány
+    const tag = (k, st) => { const m = new THREE.MeshBasicMaterial(); m.userData.k = k; m.userData.st = st; return m; };
+    this.coatMat = coatMaterial();
     this.mats = {
-      body: coatMaterial(0.0), head: coatMaterial(0.0, [40, 34, 34]), legU: coatMaterial(0.25, [55, 12, 55]),
-      lowF: coatMaterial(0.55, [60, 10, 60]), lowH: coatMaterial(0.55, [60, 10, 60]), past: coatMaterial(0.75, [60, 10, 60]),
+      body: tag([0, -1, 0, 0], [55, 28, 12]), head: tag([0, -1, 0, 1], [40, 34, 34]), legU: tag([0.25, -1, 0, 0], [55, 12, 55]),
+      lowF: tag([0.55, -0.17, 1, 0], [60, 10, 60]), lowH: tag([0.55, -0.25, 1, 0], [60, 10, 60]), past: tag([0.75, 1, 1, 0], [60, 10, 60]),
     };
-    this.mats.lowF.userData.u.uSockY.value = -0.17; this.mats.lowH.userData.u.uSockY.value = -0.25; this.mats.past.userData.u.uSockY.value = 1;
     this.maneMat = new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.7, side: THREE.DoubleSide });
     this.hairTex = hairTexture();
-    this.hairMat = new THREE.MeshStandardMaterial({ color: '#111', map: this.hairTex, alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.55, envMapIntensity: 1.2 });
+    this.hairMat = hairMaterial(this.hairTex);
     this.hoofMat = new THREE.MeshPhysicalMaterial({ color: '#2b2520', roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.3 });
     this.meshes = []; this.detail = [];
     const add = (parent, geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); this.meshes.push(m); return m; };
@@ -182,7 +208,7 @@ export class Horse {
             }
             C.strip(rows);
           }
-          const tc = new THREE.Mesh(C.geo(), this.hairMat); tc.castShadow = true; g.add(tc); this.meshes.push(tc);
+          const tc = new THREE.Mesh(C.geo(), this.hairMat); tc.castShadow = true; tc.userData.round = true; g.add(tc); this.meshes.push(tc);
         }
         g.rotation.x = rest; this.tail.push({ g, L, rest });
         first = false;
@@ -225,6 +251,7 @@ export class Horse {
     this.legs[2].neutralZ = -0.74; this.legs[3].neutralZ = -0.74;
 
     this.buildTack();
+    this.mergeParts();
 
     // állapot
     this.phase = 0; this.time = 0;
@@ -302,6 +329,27 @@ export class Horse {
       }
       const fc = new THREE.Mesh(C.geo(), this.hairMat); this.head.add(fc); this.detail.push(fc);
     }
+  }
+
+  // a részek összevonása három hálóba: szőr, szálak, felszerelés (pata, szem, nyereg, kantár, fásli, takaró)
+  mergeParts() {
+    const coats = new Set(Object.values(this.mats)), tackRoots = [this.tack.pad, this.tack.saddle, this.tack.bridle, this.tack.blanket, ...this.legs.map((l) => l.wrap)];
+    const isTack = (o) => { for (let q = o; q; q = q.parent) if (tackRoots.includes(q)) return true; return false; };
+    const coat = [], hair = [], kit = [], pal = [];
+    this.root.traverse((o) => {
+      if (!o.isMesh) return;
+      if (coats.has(o.material)) coat.push(o); else if (o.material === this.hairMat || o.material === this.maneMat) hair.push(o);
+      else if (this.hasTack || !isTack(o)) { kit.push(o); if (!pal.includes(o.material)) pal.push(o.material); }
+    });
+    const maneN = this.maneBase.length;
+    this.kitMat = paletteMaterial(pal, 22, { clearcoatRoughness: 0.3 });
+    this.skins = buildSkins(this.root, [
+      { mat: this.coatMat, meshes: coat, attrs: (m) => ({ aK: m.material.userData.k, aStreak: m.material.userData.st }) },
+      { mat: this.hairMat, meshes: hair, uv: true, partShadow: true, depthMap: this.hairTex, attrs: (m) => ({
+        aW: m.material === this.maneMat ? (m.geometry === this.maneGeo ? (i) => [-1, i % 2, (i >> 1) % maneN] : [-2, 0, 0]) : m.geometry === this.maneCards ? (i) => [1, this.maneCardW[i], i] : [m.userData.round ? 3 : 0, 0, 0] }) },
+      { mat: this.kitMat, meshes: kit, partShadow: true, attrs: (m) => ({ aPal: [pal.indexOf(m.material)] }) },
+    ]);
+    this.skins[2].onBeforeRender = this.kitMat.userData.sync;
   }
 
   buildTack() {
@@ -393,23 +441,18 @@ export class Horse {
 
   setCoat(key, { blaze = false, socks = false } = {}) {
     const c = COATS[key] || COATS.pej; this.coatKey = key;
-    for (const k in this.mats) {
-      const u = this.mats[k].userData.u;
-      const pts = (k === 'lowF' || k === 'lowH' || k === 'past') && c.points;
-      u.uBase.value.set(pts ? c.points : c.base);
-      u.uPatchAmt.value = c.patch && !c.dapple ? 1 : 0; if (c.patch) u.uPatch.value.set(c.patch);
-      u.uDapple.value = c.dapple && !(k === 'lowF' || k === 'lowH' || k === 'past') ? 1 : 0;
-      this.mats[k].sheenColor.set(pts ? c.points : c.base).lerp(new THREE.Color('#ffffff'), 0.55);
-      u.uSock.value = socks && (k === 'lowF' || k === 'lowH' || k === 'past') ? 1 : 0;
-    }
-    this.mats.head.userData.u.uBlaze.value = blaze ? 1 : 0;
+    const u = this.coatMat.userData.u, low = c.points || c.base, W = new THREE.Color('#ffffff');
+    u.uBase.value.set(c.base); u.uBaseL.value.set(low);
+    u.uPatchAmt.value = c.patch && !c.dapple ? 1 : 0; if (c.patch) u.uPatch.value.set(c.patch);
+    u.uDapple.value = c.dapple ? 1 : 0; u.uSock.value = socks ? 1 : 0; u.uBlaze.value = blaze ? 1 : 0;
+    this.coatMat.sheenColor.set(c.base).lerp(W, 0.55); this.sheenL = new THREE.Color(low).lerp(W, 0.55); u.uSheenL.value.copy(this.sheenL).multiplyScalar(this.coatMat.sheen);
     this.maneMat.color.set(c.mane).multiplyScalar(0.8); this.hairMat.color.set(c.mane);
   }
   setDetail(on) { if (this._det === on) return; this._det = on; for (const m of this.detail) m.visible = on; }
   // boxban: a lábak és a farok nem látszanak, árnyékot sem vet (kevesebb rajzhívás)
   setStall(on) { if (this._stall === on) return; this._stall = on; for (const l of this.legs) l.upper.visible = !on; if (this.tail[0]) this.tail[0].g.visible = !on; }
-  setShadow(on) { if (this._sh === on) return; this._sh = on; this.root.traverse((o) => { if (!o.isMesh) return; if (o.userData.cs === undefined) o.userData.cs = o.castShadow; o.castShadow = on ? o.userData.cs : false; }); }
-  setDirt(d) { for (const k in this.mats) { const m = this.mats[k]; m.userData.u.uDirt.value = d; m.clearcoat = 0.02 + 0.24 * (1 - d); m.sheen = 0.15 + 0.4 * (1 - d); m.roughness = 0.5 + d * 0.25; } }
+  setShadow(on) { if (this._sh === on) return; this._sh = on; for (const m of this.skins) m.castShadow = on && m.userData.cs; }
+  setDirt(d) { const m = this.coatMat; m.userData.u.uDirt.value = d; m.clearcoat = 0.02 + 0.24 * (1 - d); m.sheen = 0.15 + 0.4 * (1 - d); m.roughness = 0.5 + d * 0.25; if (this.sheenL) m.userData.u.uSheenL.value.copy(this.sheenL).multiplyScalar(m.sheen); }
 
   setTack(t) {
     const T = this.tack;
@@ -514,24 +557,9 @@ export class Horse {
       t.g.rotation.z = damp(t.g.rotation.z, sw * (0.4 + i * 0.15) + Math.sin(this.time * (8 + v) - i * 0.7) * flow * 0.08, 10, dt);
     });
 
-    // sörény lobogása
-    {
-      const pa = this.maneGeo.attributes.position, base = this.maneBase;
-      const wind = smoothstep(2, 12, v);
-      for (let i = 0; i < base.length; i += 2) {
-        const b = base[i + 1]; const ii = i / 2;
-        const fl = Math.sin(this.time * (6 + v * 0.8) + ii * 0.9) * 0.02 * (0.3 + wind);
-        pa.setXYZ(i + 1, b.x + fl, b.y + wind * 0.06, b.z - wind * 0.09 + fl);
-      }
-      pa.needsUpdate = true;
-      const ca = this.maneCards.attributes.position, cb = this.maneCardBase, cw = this.maneCardW;
-      for (let i = 0; i < cw.length; i++) {
-        const w = cw[i], w2 = w * w, ph = this.time * (5 + v * 0.8) + i * 0.37;
-        const fl = Math.sin(ph) * 0.018 * (0.3 + wind) * w;
-        ca.array[i * 3] = cb[i * 3] + fl; ca.array[i * 3 + 1] = cb[i * 3 + 1] + wind * 0.07 * w2; ca.array[i * 3 + 2] = cb[i * 3 + 2] - wind * 0.11 * w2 + fl * 0.5;
-      }
-      ca.needsUpdate = true;
-    }
+    // sörény lobogása (a csúcsshaderben): két fázis és a szél erőssége
+    this.maneA = (this.maneA || 0) + dt * (5 + v * 0.8); this.maneB = (this.maneB || 0) + dt * (6 + v * 0.8);
+    this.hairMat.userData.u.uMane.value.set(this.maneA, this.maneB, smoothstep(2, 12, v));
 
     // lábak
     this.body.updateMatrix();

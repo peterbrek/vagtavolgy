@@ -10,8 +10,6 @@ const CACHE = new Map();
 // egyszínű anyagok megosztva (kevesebb rajzhívás az összevonás után)
 const L = (c, o = null) => { if (!o) { let m = CACHE.get(c); if (!m) { CACHE.set(c, m = new THREE.MeshLambertMaterial({ color: c, flatShading: false })); m.userData.deco = true; } return m; } return new THREE.MeshLambertMaterial({ color: c, flatShading: false, ...o }); };
 export const lam = L;
-// a díszek egyszínű anyagai csúcsszínként egyetlen hálóba olvaszthatók
-export const DECO_VC = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
 
 let SHINGLE = null;
 function shingleTex() {
@@ -26,19 +24,20 @@ function shingleTex() {
   return SHINGLE;
 }
 export function roofMats(hexes) {
-  const ms = hexes.map((h) => new THREE.MeshLambertMaterial({ color: h, flatShading: false })); ROOF_MATS.push(...ms); return ms;
+  const ms = hexes.map((h) => new THREE.MeshLambertMaterial({ color: h, flatShading: false })); for (const m of ms) m.userData.snow = true; ROOF_MATS.push(...ms); return ms;
 }
 
 // Cserépsorok egy nyeregtetőn. A gerinc az x tengely mentén fut, a lejtők ±z felé.
 // y0: az eresz magassága, half: vízszintes távolság a gerinctől az ereszig, rise: a tető magassága.
 export function roofRows(parent, { cx = 0, cz = 0, width, half, rise, y0, rows = 6, mats, ridgeMat, sides = [-1, 1] }) {
   const len = Math.hypot(half, rise), ang = Math.atan2(rise, half), rl = len / rows;
-  for (const m of mats) if (!m.map) { m.map = shingleTex().clone(); m.map.repeat.set(width / 1.8, 1); m.map.needsUpdate = true; m.needsUpdate = true; }
+  for (const m of mats) if (!m.map) { m.map = shingleTex(); m.needsUpdate = true; } // közös textúra, az ismétlés az UV-ben van
   for (const s of sides) {
     for (let k = 0; k < rows; k++) {
       const t = (k + 0.5) / rows;
       const y = y0 + rise * t, z = cz + s * half * (1 - t);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(width, 0.075, rl * 1.32), mats[k % mats.length]);
+      const bg = new THREE.BoxGeometry(width, 0.075, rl * 1.32), bu = bg.attributes.uv; for (let q = 0; q < bu.count; q++) bu.setX(q, bu.getX(q) * width / 1.8);
+      const b = new THREE.Mesh(bg, mats[k % mats.length]);
       b.position.set(cx, y + Math.cos(ang) * 0.1, z + s * Math.sin(ang) * 0.1);
       b.rotation.x = s * (ang - 0.09);
       b.castShadow = true; b.receiveShadow = true; parent.add(b);

@@ -3,6 +3,7 @@ import { Horse, COATS } from './horse.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { REG, LAKE, WATER, HOME } from './world.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, mulberry32, smoothstep } from './noise.js';
+import { decimate } from './geom.js';
 
 const V3 = THREE.Vector3;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -17,7 +18,7 @@ const gaitOf = (v) => (v < 0.12 ? 'stand' : v < 2.9 ? 'walk' : v < 5.9 ? 'trot' 
 class WildHorse {
   constructor(scene, def, rnd) {
     this.name = def.name; this.scale = def.scale; this.coat = def.coat;
-    const h = this.h = new Horse();
+    const h = this.h = new Horse({ tack: false });
     h.setCoat(def.coat, { blaze: rnd() < 0.5, socks: rnd() < 0.35 }); h.setTack({}); h.setDirt(0.12);
     h.root.scale.setScalar(def.scale); scene.add(h.root);
     this.x = def.x; this.z = def.z; this.yaw = rnd() * 6.28; this.v = 0; this.yawRate = 0; this.gait = 'stand';
@@ -129,7 +130,7 @@ export class Fauna {
     const coatMats = new Set(Object.values(h.mats)), shown = (o) => { for (let q = o; q; q = q.parent) { if (!q.visible) return false; if (q === root) return true; } return true; };
     const geos = [], col = new THREE.Color();
     root.traverse((m) => {
-      if (!m.isMesh || !shown(m) || m.material === h.hairMat) return;
+      if (!m.isMesh || m.isSkinnedMesh || !shown(m) || m.material === h.hairMat) return;
       const coat = coatMats.has(m.material);
       if (!coat && m.material !== h.hoofMat) return;
       let g = m.geometry.clone(); if (g.index) g = g.toNonIndexed();
@@ -140,7 +141,7 @@ export class Fauna {
       g.setAttribute('color', new THREE.BufferAttribute(c, 3)); geos.push(g);
     });
     root.position.copy(keep.p); root.rotation.copy(keep.r); root.scale.copy(keep.s);
-    const far = this.far = new THREE.InstancedMesh(mergeGeometries(geos), new THREE.MeshLambertMaterial({ vertexColors: true }), this.wild.length);
+    const far = this.far = new THREE.InstancedMesh(decimate(mergeGeometries(geos), 0.075), new THREE.MeshLambertMaterial({ vertexColors: true }), this.wild.length);
     far.frustumCulled = false; far.castShadow = false; this.scene.add(far);
     const z = new THREE.Matrix4().makeScale(0, 0, 0);
     this.wild.forEach((w, i) => { const c = COATS[w.coat]; far.setColorAt(i, new THREE.Color(c.patch && w.coat === 'tarka' ? '#c9b9a6' : c.base)); far.setMatrixAt(i, z); });
@@ -338,13 +339,13 @@ export class Fauna {
       if (farVis || w.farOn) { w.farOn = farVis; if (farVis) { this.placeHorse(w, dt); w.h.root.updateMatrix(); this.far.setMatrixAt(i, w.h.root.matrix); } else this.far.setMatrixAt(i, ZERO); this.far.instanceMatrix.needsUpdate = true; }
       if (!vis) continue;
       w.h.setDetail(dc < 45);
-      const sh = dc < 40; if (w.shadow !== sh) { w.shadow = sh; for (const m of w.h.meshes) m.castShadow = sh; }
+      const sh = dc < 40; w.h.setShadow(sh);
       this.placeHorse(w, dt);
       const look = H.curious === w || (ctx.pv < 0.5 && ep < 15) ? clamp(wrapAngle(Math.atan2(ctx.px - w.x, ctx.pz - w.z) - w.yaw) * 0.5, -0.5, 0.5) : 0;
       const evs = w.h.update(dt, { gait: w.gait, v: w.v, yawRate: w.yawRate, jumpT: -1, mode: 'ride', lookYaw: look });
       if (evs.length && ep < 40 && w.v > 0.5) this.sound.hoof('grass', w.v, clamp(1 - ep / 40, 0, 1) * 0.5);
     }
-    this.herdNear = anyNear;
+    this.herdNear = anyNear; this.far.visible = this.wild.some((w) => w.farOn);
   }
 
   updateCritter(c, dt, time, ctx) {

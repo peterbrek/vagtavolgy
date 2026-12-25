@@ -11,16 +11,20 @@ const std = (c, r = 0.6, o = {}) => new THREE.MeshStandardMaterial({ color: c, r
 const MC = new Map();
 const sm = (key, make) => { let m = MC.get(key); if (!m) MC.set(key, (m = make())); return m; };
 
-// villogó izzók: néhány közös anyag, fázisban eltolva → futófény
+// villogó izzók: fázisban eltolva → futófény. A színek és a fázisok az összevonáskor csúcsadatok lesznek: egy füzércsalád = egy rajzhívás
+let TWID = 0;
 export class Twinkle {
-  constructor() { this.mats = []; this.cache = new Map(); }
+  constructor() { this.cache = new Map(); this.id = ++TWID; this.u = { value: 0 }; }
+  material() {
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true }), u = this.u;
+    m.onBeforeCompile = (sh) => { sh.uniforms.uTw = u; sh.vertexShader = 'attribute float aPh; uniform float uTw;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= 0.25 + 0.35 + 0.65 * max(0.0, sin(uTw * 2.1 + aPh));'); };
+    m.customProgramCacheKey = () => 'twinkle'; return m;
+  }
   mat(hex, phase, k = 2.6) {
     const key = hex + '|' + phase; let m = this.cache.get(key); if (m) return m;
-    m = new THREE.MeshBasicMaterial({ color: hex }); m.userData.base = new THREE.Color(hex).multiplyScalar(k); m.userData.ph = phase; this.mats.push(m); this.cache.set(key, m); return m;
+    m = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k) }); m.userData.ph = phase; m.userData.tw = this; this.cache.set(key, m); return m;
   }
-  update(t, on = 1) {
-    for (const m of this.mats) { const f = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.1 + m.userData.ph)); m.color.copy(m.userData.base).multiplyScalar(0.25 + f * on); }
-  }
+  update(t) { this.u.value = t; }
 }
 const BULBS = ['#ffcf6a', '#ff4a3a', '#3fd06a', '#4a8cff', '#ffe9b0'];
 const WIRE = new THREE.MeshLambertMaterial({ color: '#1f3a22' });
@@ -57,9 +61,9 @@ function tierGeo(r, h, seg, seed) {
 }
 
 // karácsonyfa: H magas; opts.snow: havas (kinti fa), opts.lights: izzók
-export function christmasTree(H = 2.2, { seed = 7, twinkle = null, presents = true } = {}) {
+export function christmasTree(H = 2.2, { seed = 7, twinkle = null, presents = true, snow = false } = {}) {
   const g = new THREE.Group(), r = mulberry32(seed), R = H * 0.36;
-  const needle = sm('needle', () => std('#ffffff', 0.85, { map: needleTex() })), bark = sm('bark', () => std('#5a3a22', 0.9));
+  const needle = sm('needle' + snow, () => { const m = std('#ffffff', 0.85, { map: needleTex() }); m.userData.snow = snow; return m; }), bark = sm('bark', () => std('#5a3a22', 0.9));
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(H * 0.03, H * 0.045, H * 0.2, 10), bark); trunk.position.y = H * 0.1; trunk.castShadow = true; g.add(trunk);
   const N = 6, tiers = [];
   for (let i = 0; i < N; i++) {
@@ -98,25 +102,30 @@ export function christmasTree(H = 2.2, { seed = 7, twinkle = null, presents = tr
   return g;
 }
 
-// csomagolópapír-minták
-const PAPERS = [];
-function paper(k) {
-  if (PAPERS[k]) return PAPERS[k];
+// csomagolópapír-minták: egyetlen textúrán (3×2), hogy minden ajándék egy anyagon osztozzon
+let PAPER = null;
+function paperMat() {
+  if (PAPER) return PAPER;
+  const c = document.createElement('canvas'); c.width = 384; c.height = 256; const x = c.getContext('2d');
+  for (let k = 0; k < 6; k++) { x.save(); x.translate((k % 3) * 128, Math.floor(k / 3) * 128); x.beginPath(); x.rect(0, 0, 128, 128); x.clip(); drawPaper(x, 128, 128, k); x.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (PAPER = std('#ffffff', 0.65, { map: t }));
+}
+function drawPaper(c, W, H, k) {
   const defs = [['#c8261f', '#ffffff', 'dot'], ['#2f7a3a', '#f0c24a', 'stripe'], ['#2a4fa0', '#ffffff', 'star'], ['#e0a417', '#c8261f', 'dot'], ['#8a2fa0', '#f0c24a', 'stripe'], ['#f4efe6', '#c8261f', 'star']];
   const [bg, fg, kind] = defs[k % defs.length];
-  const t = canvasTexture(128, 128, (c, W, H) => {
+  {
     c.fillStyle = bg; c.fillRect(0, 0, W, H); c.fillStyle = fg; c.strokeStyle = fg;
     if (kind === 'dot') for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.beginPath(); c.arc(x * 32 + 16 + (y % 2) * 16, y * 32 + 16, 5, 0, 7); c.fill(); }
     else if (kind === 'stripe') { c.lineWidth = 7; for (let i = -4; i < 8; i++) { c.beginPath(); c.moveTo(i * 32, 0); c.lineTo(i * 32 + 128, 128); c.stroke(); } }
     else for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { const cx = x * 42 + 21 + (y % 2) * 10, cy = y * 42 + 21; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 4 : 10; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } c.fill(); }
-  });
-  return (PAPERS[k] = std('#ffffff', 0.65, { map: t }));
+  }
 }
 const RIBBON = std('#f0d06a', 0.35, { metalness: 0.35 }), RIBBON2 = std('#f4f4f0', 0.4);
 // becsomagolt ajándék szalaggal és masnival
 export function present(w, h, d, k = 0) {
   const g = new THREE.Group(), rib = k % 3 === 2 ? RIBBON2 : RIBBON;
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paper(k)); b.position.y = h / 2; b.castShadow = true; b.receiveShadow = true; g.add(b);
+  const bg = new THREE.BoxGeometry(w, h, d), uv = bg.attributes.uv, kk = k % 6; for (let i = 0; i < uv.count; i++) uv.setXY(i, ((kk % 3) + 0.015 + uv.getX(i) * 0.97) / 3, 1 - (Math.floor(kk / 3) + 0.985 - uv.getY(i) * 0.97) / 2);
+  const b = new THREE.Mesh(bg, paperMat()); b.position.y = h / 2; b.castShadow = true; b.receiveShadow = true; g.add(b);
   const s = Math.min(w, d) * 0.16;
   const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.004, h + 0.004, s), rib); r1.position.y = h / 2; g.add(r1);
   const r2 = new THREE.Mesh(new THREE.BoxGeometry(s, h + 0.004, d + 0.004), rib); r2.position.y = h / 2; g.add(r2);
@@ -126,13 +135,13 @@ export function present(w, h, d, k = 0) {
 
 // harisnya a kandallóra
 const BOOT = (() => { const s = new THREE.Shape(); s.moveTo(-0.07, 0.2); s.lineTo(0.07, 0.2); s.lineTo(0.075, -0.06); s.bezierCurveTo(0.08, -0.13, 0.15, -0.14, 0.19, -0.16); s.bezierCurveTo(0.23, -0.18, 0.22, -0.26, 0.16, -0.27); s.lineTo(-0.02, -0.27); s.bezierCurveTo(-0.08, -0.27, -0.08, -0.2, -0.075, -0.14); s.closePath(); return s; })();
-const CUFF = new Map();
+const CUFF = new Map(); let KNIT = null;
 export function stocking(color, cuff = '#f6f2ea', emblem = 0) {
   const g = new THREE.Group();
-  const knit = canvasTexture(64, 64, (c, W, H) => { c.fillStyle = color; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 2; for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 8) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 4, y + 5); c.lineTo(x + 8, y); c.stroke(); } });
+  const knit = KNIT || (KNIT = canvasTexture(64, 64, (c, W, H) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 2; for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 8) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 4, y + 5); c.lineTo(x + 8, y); c.stroke(); } }));
   knit.wrapS = knit.wrapT = THREE.RepeatWrapping; knit.repeat.set(6, 6);
   const bg = new THREE.ExtrudeGeometry(BOOT, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 3, curveSegments: 10 }); bg.translate(0, 0, -0.025);
-  const body = new THREE.Mesh(bg, std('#ffffff', 0.95, { map: knit })); body.castShadow = true; g.add(body);
+  const body = new THREE.Mesh(bg, std(color, 0.95, { map: knit })); body.castShadow = true; g.add(body);
   const cm = CUFF.get(cuff) || (CUFF.set(cuff, std(cuff, 1.0)), CUFF.get(cuff));
   const c = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.12, 4, 10), cm); c.rotation.z = Math.PI / 2; c.position.set(0, 0.215, 0); c.scale.set(1, 1, 0.75); g.add(c);
   // jelkép a mandzsettán (csillag / szív / hópehely / patkó)

@@ -76,7 +76,7 @@ export class House {
       solid((x0 + x1) / 2 - w / 2, (z0 + z1) / 2 - d / 2, (x0 + x1) / 2 + w / 2, (z0 + z1) / 2 + d / 2, 99);
     };
     const DOOR = [-1.4, -0.3]; // bejárati ajtó (x) az elülső falon
-    const ez = HZ + T / 2, ex = HX + T / 2;
+    this.DOOR = DOOR; const ez = HZ + T / 2, ex = HX + T / 2;
     wall(-ex - T / 2, -ez, ex + T / 2, -ez, T); // hátsó
     wall(-ex, -ez, -ex, ez, T); wall(ex, -ez, ex, ez, T); // oldalak
     wall(-ex - T / 2, ez, DOOR[0], ez, T); wall(DOOR[1], ez, ex + T / 2, ez, T); // elöl, ajtónyílással
@@ -154,6 +154,7 @@ export class House {
     // ---------- tető, kémény ----------
     const half = HZ + T + 0.55, rise = 2.4, len = Math.hypot(half, rise), ang = Math.atan2(rise, half);
     for (const s of [-1, 1]) { const r = B(2 * HX + 2 * T + 1.0, 0.16, len, M.roof, 0, FLOOR + WH + rise / 2 - 0.05, s * half / 2, roof); r.rotation.x = s * ang; }
+    M.roof.userData.snow = true;
     this.roofMats = roofMats(['#d0583c', '#e06b42', '#c04c35']);
     roofRows(roof, { width: 2 * HX + 2 * T + 1.1, half, rise, y0: FLOOR + WH - 0.05, rows: 7, mats: this.roofMats, ridgeMat: lam('#8a3a28') });
     B(2 * HX + 2 * T + 1.05, 0.2, 0.26, lam('#6f2f22'), 0, FLOOR + WH + rise + 0.03, 0, roof);
@@ -272,7 +273,8 @@ export class House {
       this.kandallo = { x: kx + 0.53, z: kz };
     }
     // ---------- karácsony (csak télen látszik) ----------
-    const xm = this.xmas = new THREE.Group(); xm.visible = false; this.root.add(xm);
+    const xm = this.xmas = new THREE.Group(); xm.visible = false; this.root.add(xm);      // bent: fa, harisnyák, füzér
+    const xo = this.xmasOut = new THREE.Group(); xo.visible = false; this.root.add(xo);  // kint: koszorú, fényfüzérek
     this.twinkle = new Twinkle(); this.xmasBoxes = [];
     { const tree = christmasTree(2.25, { seed: 9, twinkle: this.twinkle }); tree.position.set(-2.45, FLOOR, 3.85); xm.add(tree);
       this.xmasBoxes.push(world.addBox(x - 2.45, z + 3.85, 0.5, 0.5, 0, 2.2));
@@ -286,12 +288,12 @@ export class House {
       const wax = lam('#f6efe2'), flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf6a').multiplyScalar(2.5) });
       for (const dz of [-0.62, 0.62]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 10), wax); c.position.set(-HX + 0.34, FLOOR + 1.4, 1.9 + dz); xm.add(c); const f = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), flameM); f.scale.y = 1.8; f.position.set(-HX + 0.34, FLOOR + 1.54, 1.9 + dz); xm.add(f); }
       // koszorú a nyitott bejárati ajtón
-      const wr = wreath(0.22, 4); wr.position.set(DOOR[0] + 0.15, FLOOR + 1.45, ez - 0.55); wr.rotation.y = Math.PI / 2; xm.add(wr);
+      const wr = wreath(0.22, 4); wr.position.set(DOOR[0] + 0.15, FLOOR + 1.45, ez - 0.55); wr.rotation.y = Math.PI / 2; xo.add(wr);
       // fényfüzér az ereszen és az előtetőn
-      lightString(xm, [[-HX - T - 0.45, FLOOR + WH - 0.08, HZ + T + 0.62], [-1, FLOOR + WH - 0.08, HZ + T + 0.62], [3, FLOOR + WH - 0.08, HZ + T + 0.62], [HX + T + 0.45, FLOOR + WH - 0.08, HZ + T + 0.62]], this.twinkle, { sag: 0.16 });
-      lightString(xm, [[-2.6, FLOOR + 2.22, ez + T / 2 + 1.82], [0.9, FLOOR + 2.22, ez + T / 2 + 1.82]], this.twinkle, { sag: 0.1 });
+      lightString(xo, [[-HX - T - 0.45, FLOOR + WH - 0.08, HZ + T + 0.62], [-1, FLOOR + WH - 0.08, HZ + T + 0.62], [3, FLOOR + WH - 0.08, HZ + T + 0.62], [HX + T + 0.45, FLOOR + WH - 0.08, HZ + T + 0.62]], this.twinkle, { sag: 0.16 });
+      lightString(xo, [[-2.6, FLOOR + 2.22, ez + T / 2 + 1.82], [0.9, FLOOR + 2.22, ez + T / 2 + 1.82]], this.twinkle, { sag: 0.1 });
       for (const b of this.xmasBoxes) b.off = true;
-      mergeStatic(xm);
+      mergeStatic(xm); mergeStatic(xo);
     }
     // könyvespolc, állólámpa, növény
     F(0.36, 1.9, 1.1, M.wood, -HX + 0.2, 0.95, 3.4);
@@ -354,6 +356,7 @@ export class House {
     { const c = new THREE.Mesh(new THREE.PlaneGeometry(2 * HX + 0.1, 2 * HZ + 0.1), this.ceilMat); c.rotation.x = Math.PI / 2; c.position.set(0, FLOOR + WH - 0.02, 0); c.receiveShadow = true; this.root.add(c); this.ceiling = c;
       for (const [cx, cz] of [[-2.6, 2.1], [3.2, 2.1], [-2.4, -2.6], [3.6, -2.6]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.06, 16), M.lamp); l.position.set(cx, FLOOR + WH - 0.06, cz); this.root.add(l); } }
     mergeStatic(ext); mergeStatic(walls); mergeStatic(wallItems); mergeStatic(roof); mergeStatic(inner);
+    this.innerCast = []; for (const g of [inner, xm]) g.traverse((o) => { if (o.isMesh && o.castShadow) { this.innerCast.push(o); o.castShadow = false; } }); // a bútorok csak akkor vetnek árnyékot, ha bent vagy
     // ütközők a világban: falak és bútorok (be lehet sétálni az ajtón); a ló nem fér be
     for (const [x0, z0, x1, z1, h] of this.boxes) world.addBox(x + (x0 + x1) / 2, z + (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, h);
     world.addBox(x + (DOOR[0] + DOOR[1]) / 2, z + ez + 0.5, 0.75, 0.45, 0, 99).only = 'horse';
@@ -367,7 +370,7 @@ export class House {
   floorY() { return FLOOR; }
 
   setInside(on) {
-    if (this.inside === on) return; this.inside = on;
+    if (this.inside === on) return; this.inside = on; for (const o of this.innerCast) o.castShadow = on; if (on) this.showInner(true);
     // bent a falak és a tető nem vetnek árnyékot, így a szobák világosak maradnak
     for (const g of [this.walls, this.roofG]) g.traverse((o) => { if (o.isMesh) { if (o.userData.cs === undefined) o.userData.cs = o.castShadow; o.castShadow = on ? false : o.userData.cs; } });
   }
@@ -378,13 +381,27 @@ export class House {
       for (const f of this.flames) { const ph = f.userData.ph, k = 0.75 + 0.35 * Math.sin(t * 9 + ph) * Math.sin(t * 5.3 + ph * 2); f.scale.set(1, k, 1); f.position.y = 0.16 * k; f.rotation.y = t * 2 + ph; }
       this.lightK = 0.92 + 0.12 * Math.sin(t * 11) * Math.sin(t * 7.3);
     } else this.lightK = 1;
-    if (this.xmas.visible) this.twinkle.update(t);
+    if (this.xmasOn) this.twinkle.update(t);
   }
-  // a belső díszek csak a ház közelében rajzolódnak (kevesebb rajzhívás)
-  cull(cam) { const near = Math.abs(cam.x - this.P.x) + Math.abs(cam.z - this.P.z) < 55; this.xmas.visible = this.xmasOn && near; this.fire.visible = this.fireOn && near; }
+  // a berendezés csak bentről és a nyitott ajtó felől, közelről látszik; a kinti díszek 90 m-ig
+  showInner(on) { this.inner.visible = on; this.xmas.visible = this.xmasOn && on; this.fire.visible = this.fireOn && on; }
+  cull(cam) {
+    const lx = cam.x - this.P.x, lz = cam.z - this.P.z, d = Math.hypot(lx, lz);
+    this.showInner(this.inside || (d < 34 && lz > HZ)); this.xmasOut.visible = this.xmasOn && d < 90;
+  }
+  // látszik-e a bejárati ajtó nyílása a kamerából
+  doorInView(cam) {
+    const v = this._dv || (this._dv = new THREE.Vector4()), z = this.P.z + HZ + T / 2, out = [0, 0, 0, 0, 0]; let n = 0;
+    cam.updateMatrixWorld();
+    for (const dx of [this.DOOR[0] - 0.2, this.DOOR[1] + 0.2]) for (const y of [FLOOR - 0.1, FLOOR + 2.4]) {
+      v.set(this.P.x + dx, y, z, 1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix); n++;
+      if (v.x < -v.w) out[0]++; if (v.x > v.w) out[1]++; if (v.y < -v.w) out[2]++; if (v.y > v.w) out[3]++; if (v.w < 0) out[4]++;
+    }
+    return !out.some((q) => q === n);
+  }
   // karácsonyi díszek és a kandalló tüze (télen); ősszel csak a tűz
   setXmas(on, fire = on) {
-    this.xmasOn = on; this.xmas.visible = on; for (const b of this.xmasBoxes) b.off = !on;
+    this.xmasOn = on; this.xmas.visible = this.xmasOut.visible = on; for (const b of this.xmasBoxes) b.off = !on;
     this.fireOn = fire; this.fire.visible = fire; this.smoke2.mesh.visible = fire;
   }
   setTV(on) { this.tv.material = on ? this.tvOn : this.M.tv; }

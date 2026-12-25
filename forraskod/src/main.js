@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import './shadow.js';
 import { World, TIE, STABLE, HOUSE, ARENA, WATER, HOME, SUN_DIR, HALF, SIZE, LAKE, REG, WORLD_VERSION, inRect } from './world.js';
 import { House } from './house.js';
 import { Env, SEASONS, TOD_PRESETS, presetHour } from './env.js';
@@ -11,6 +12,7 @@ import { Sound } from './audio.js';
 import { DynTube, canvasTexture } from './geom.js';
 import { Rig, RIG, PARK } from './vehicle.js';
 import { Post } from './post.js';
+import { PART_LAYER } from './skin.js';
 import { LakeLife } from './lakelife.js';
 import { Dolphins } from './dolphins.js';
 import { Beach } from './beach.js';
@@ -87,7 +89,7 @@ const cam = { yaw: Math.PI, pitch: 0.3, dist: 6, target: new THREE.Vector3(TIE.x
 
 let lakeLife, dolphins, beach, fauna, post, renderer, scene, camera, world, props, grass, horse, rider, sound, sun, hemi, mapCanvas, arrow, house, env, walker, reinMat, rig;
 const herd = []; // a saját lovak: { h: Horse, reins, ... } – S.horses-szal azonos sorrendben
-let parts = {}, time = 0, hudT = 0, saveT = 0, birdT = 5, autoQ = { t: 0, n: 0, acc: 0 }, pixelRatio = 1;
+let outVis = true, parts = {}, time = 0, hudT = 0, saveT = 0, birdT = 5, pixelRatio = 1;
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpV3 = new THREE.Vector3();
 
 // ---------- részecskék ----------
@@ -129,7 +131,8 @@ class Particles {
 // ---------- indítás ----------
 function init() {
   S = load();
-  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' }); // élsimítás a jelenet saját képén (post.js)
+  renderer.debug.checkShaderErrors = !!window.__noAuto; // élesben ne várjon a shaderek ellenőrzésére
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -151,7 +154,7 @@ function init() {
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.camera.layers.enable(1);
   scene.add(sun); scene.add(sun.target);
   props = buildProps(world, scene);
-  grass = new Grass(world, scene, 'high'); grass.setQuality(q);
+  grass = new Grass(world, scene); grass.setQuality(q);
   house = new House(scene, world, HOUSE);
   rig = new Rig(scene, world); // pickup + lószállító az istálló mellett
   reinMat = new THREE.MeshStandardMaterial({ color: '#4a2c1b', roughness: 0.6 });
@@ -164,7 +167,6 @@ function init() {
   fauna = new Fauna(scene, world, sound);
   lakeLife = new LakeLife(scene, world); dolphins = new Dolphins(scene); beach = new Beach(scene, world); // élet a tóban, delfinek, strand
   env = new Env({ renderer, scene, world, sun, hemi, props, house, grass, fauna });
-  for (const m of props.xmasSnow) env.seasonize(m, 'snow');
   applySeason(S ? S.season : seasonOfDate());
   // részecske-textúrák
   const dot = canvasTexture(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
@@ -189,12 +191,19 @@ function init() {
   update(0.016); post.render();
   $('loading').style.opacity = '0'; setTimeout(() => $('loading').classList.add('hide'), 500);
   showTitle();
+  // a láthatatlan részfák mátrixait nem kell képkockánként számolni (boxban álló lovak, elrejtett díszek, távoli vadlovak)
+  { const P = THREE.Object3D.prototype, full = P.updateMatrixWorld; P.updateMatrixWorld = function (force) { if (!this.visible && this.parent) { if (force) this.matrixWorldNeedsUpdate = true; return; } full.call(this, force); }; }
   requestAnimationFrame(frame);
+  setTimeout(warmUp, 900);
+}
+// a később felbukkanó dolgok (vadlovak, delfinek, karácsonyi díszek…) shaderei előre, a háttérben fordulnak le, így nem akad meg a kép, amikor először látszanak
+function warmUp() {
+  try { renderer.setRenderTarget(post.rt); renderer.compile({ traverse: (fn) => scene.traverse((o) => { if (o.layers.mask & 3) fn(o); }), traverseVisible() { } }, camera, scene); } catch (e) { } finally { renderer.setRenderTarget(null); }
 }
 
 function applyQuality(q) {
-  const dpr = window.devicePixelRatio || 1;
-  pixelRatio = q === 'gyors' ? 1 : q === 'normal' ? Math.min(dpr, 1.6) : Math.min(dpr, 2.2);
+  const [lo, st, hi] = pixelRange(q); let sv = 0; try { sv = +localStorage.getItem('vv_ratio_' + q) || 0; } catch (e) { }
+  pixelRatio = sv && !window.__noAuto ? clamp(sv, lo, hi) : st; Object.assign(AQ, { t: 0, n: 0, skip: 3, slow: 0, good: 0, ceil: 9, drops: 0 });
   renderer.setPixelRatio(pixelRatio);
   if (grass) grass.setQuality(q);
   if (post) post.setQuality(q);
@@ -1218,7 +1227,7 @@ function sleep() {
 }
 function fadeFlash(dur = 0.8) { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = '1'; requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = `opacity ${dur}s`; f.style.opacity = '0'; })); }
 function setTod(h, auto) { S.tod = ((h % 24) + 24) % 24; if (auto !== undefined) S.todAuto = auto; }
-function setSeason(k) { S.season = k; applySeason(k); grass.last.set(1e9, 1e9); save(); }
+function setSeason(k) { S.season = k; applySeason(k); save(); }
 // télen karácsony: díszek, fenyőfa, harisnyák, tűz a kandallóban, patkók helyett ajándékok
 function applySeason(k) {
   env.setSeason(k);
@@ -1365,7 +1374,7 @@ function careUpdate(dt) {
 const headWorld = () => horse.head.localToWorld(tmpV2.set(0, -0.2, 0.25));
 function heartsAt(p) { parts.heart.emit(p, (Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 0.5, (Math.random() - 0.5) * 0.6, 1.4, 0.18, new THREE.Color('#ff5a8a'), -0.1, 0.4); }
 
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); ray.layers.enable(PART_LAYER);
 function hitHorse(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   const h = ray.intersectObjects(horse.meshes, false); return h[0] || null;
@@ -1662,22 +1671,37 @@ function updateCareStats() {
 }
 
 // ---------- fő ciklus ----------
-let last = performance.now();
+let last = performance.now(), frameNo = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000; last = now;
   const dt = Math.min(0.05, raw);
   if (window.__freeze) return;
+  frameNo++; if (R.paused && frameNo % 4) return; // nyitott menü mögött áll a kép: elég ritkábban rajzolni (kíméli az akkut)
   if (!document.hidden) { update(R.paused ? 0 : dt); post.render(); }
-  // automatikus minőségcsökkentés lassú gépen
-  autoQ.acc += raw; autoQ.n++;
-  if (autoQ.acc > 3) {
-    const avg = autoQ.acc / autoQ.n;
-    if (avg > 0.034 && (R.mode === 'ride' || R.mode === 'drive') && !window.__noAuto) {
-      if (pixelRatio > 1.01) { pixelRatio = Math.max(1, pixelRatio - 0.25); renderer.setPixelRatio(pixelRatio); onResize(); }
-      else if (S && S.quality !== 'gyors' && avg > 0.045) { S.quality = 'gyors'; applyQuality('gyors'); toast('A grafikát gyorsabbra állítottam.'); }
-    }
-    autoQ.acc = 0; autoQ.n = 0;
+  if (!R.paused && !document.hidden) adapt(raw);
+}
+
+// ---------- felbontás a telefon erejéhez igazítva ----------
+// Ha a kép akadozni kezd, kicsit csökken a felbontás; ha tartósan bőven belefér, kicsit nő (élesebb kép). A bevált érték megmarad a következő indításra.
+const RANGE = { gyors: [0.8, 1, 1.25], normal: [1, 1.6, 2], szep: [1.3, 2.2, 2.6] }; // legkisebb, induló, legnagyobb képpontarány
+const AQ = { t: 0, n: 0, skip: 3, slow: 0, good: 0, ceil: 9, drops: 0, first: 0, start: 1, cap30: false };
+function pixelRange(q) { const d = window.devicePixelRatio || 1, [a, b, c] = RANGE[q] || RANGE.normal; return [Math.min(d, a), Math.min(d, b), Math.min(d, c)]; }
+function setRatio(v) { pixelRatio = v; renderer.setPixelRatio(v); onResize(); AQ.t = AQ.n = AQ.slow = AQ.good = 0; AQ.skip = 0.6; try { localStorage.setItem('vv_ratio_' + S.quality, v.toFixed(2)); } catch (e) { } }
+function adapt(raw) {
+  if (window.__noAuto || !S || raw > 0.25) return;
+  if (AQ.skip > 0) { AQ.skip -= raw; return; }
+  AQ.t += raw; AQ.n++; if (AQ.t < 1.2) return;
+  const avg = AQ.t / AQ.n, [lo, , hi] = pixelRange(S.quality), limit = AQ.cap30 ? 0.037 : 0.0205; AQ.t = AQ.n = 0;
+  if (avg > limit) {
+    AQ.good = 0; if (++AQ.slow < 2) return;
+    // energiatakarékos módban a telefon 30 képkockára fogja vissza a játékot: ilyenkor hiába csökkenne a felbontás, visszaállítjuk
+    if (AQ.drops >= 2 && avg > 0.0322 && avg < 0.0345 && Math.abs(avg - AQ.first) < 0.0012) { AQ.cap30 = true; AQ.drops = 0; setRatio(AQ.start); return; }
+    if (pixelRatio > lo + 0.02) { if (!AQ.drops++) { AQ.first = avg; AQ.start = pixelRatio; } AQ.ceil = pixelRatio * 0.96; setRatio(Math.max(lo, pixelRatio * (avg > 0.03 ? 0.8 : 0.9))); }
+    else if (S.quality !== 'gyors' && avg > 0.036 && AQ.slow >= 4 && !AQ.cap30) { S.quality = 'gyors'; applyQuality('gyors'); toast('A grafikát gyorsabbra állítottam.'); }
+  } else {
+    AQ.slow = 0; AQ.drops = 0;
+    if (avg < (AQ.cap30 ? 0.0345 : 0.0178)) { if (++AQ.good >= 12 && pixelRatio * 1.1 <= Math.min(hi, AQ.ceil) + 0.01) setRatio(Math.min(hi, pixelRatio * 1.1)); } else AQ.good = 0;
   }
 }
 
@@ -1754,6 +1778,7 @@ function update(dt) {
   const focus = mounted ? horse.root.position : onFoot ? walker.position : driving ? rig.truck.position : cam.target;
   grass.update(focus.x, focus.z, time, mounted ? horse.root.position : { x: R.x, z: R.z });
   world.updateChunks(camera.position); world.updateShadowProxies(focus.x, focus.z);
+  { const out = R.mode !== 'house' || house.doorInView(camera); if (out !== outVis) { outVis = out; for (const g of [world.group, world.sky, world.clouds, props.group, grass.group]) g.visible = out; } } // bentről csak a nyitott ajtón át látni ki
   R.cullT = (R.cullT || 0) - dt; if (R.cullT <= 0) { R.cullT = 0.25; props.cull(camera.position); }
   world.waterUniforms.uTime.value = time; world.treeUniforms.uTime.value = time;
   world.sky.position.copy(camera.position);
@@ -1780,7 +1805,7 @@ function update(dt) {
       }
       if (e.type === 'click' && sound.ctx) sound.dolphin(0.8, true);
     }
-    lakeLife.update(dt, time, diver, nearLake && !frozen, dolphins.avoiders());
+    lakeLife.update(dt, time, diver, nearLake && !frozen && (!!diver || Math.hypot(camera.position.x - LAKE.x, camera.position.z - LAKE.z) < LAKE.r + 32), dolphins.avoiders());
     if (diver) {
       for (const a of lakeLife.anem) if (Math.hypot(a.x - R.x, a.z - R.z) < 4) { msgOnce('clown', 'Bohóchalak a tengerirózsában! 🐠 Ha közel úszol, elbújnak a csápok közé.', 200); break; }
       for (const h of lakeLife.horses) if (Math.hypot(h.x - R.x, h.z - R.z) < 3.5) { msgOnce('seahorse', 'Csikóhal! A farkával kapaszkodik, és lassan lebeg. 🌊', 200); break; }
@@ -1799,12 +1824,10 @@ function update(dt) {
     if (sound.ctx) sound.water(clamp(1 - dw / 70, 0, 1) * 0.3 + clamp(1 - world.creekDist(R.x, R.z) / 25, 0, 1) * 0.08); }
   for (const k in parts) parts[k].update(dt);
   // nap / hold, ég, évszak
-  env.postFw = !!post.fw;
   env.update(dt, time, S ? S.tod : 10.5, focus, camera, R.mode === 'house');
   post.setPalette(env.fw, env.sunDir);
   { const cx = camera.position.x, cz = camera.position.z, under = camera.position.y < WATER - 0.02 && lakeDepth(cx, cz) > 0 && !(S && S.season === 'tel');
-    post.setUnder(under, time, WATER);
-    if (under && !post.fw && scene.fog) { scene.fog.color.set('#1f6a78'); scene.fog.near = 0.5; scene.fog.far = 26; } }
+    post.setUnder(under, time, WATER); }
   // következő akadály jelzése
   if (R.course.active) {
     const c = R.course.c, t = R.course.next > c.jumps.length ? c.finish : c.jumps[R.course.next - 1];

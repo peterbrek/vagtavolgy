@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smoothstep } from './noise.js';
 import { loft, limb } from './geom.js';
+import { buildSkins, paletteMaterial } from './skin.js';
 
 export const SEAT = new THREE.Vector3(0, 0.47, 0.03);
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -151,6 +152,11 @@ export class Rider {
         const hose = mesh(new THREE.TorusGeometry(0.12, 0.012, 5, 12, Math.PI * 0.9), blk, tk); hose.rotation.y = Math.PI / 2; hose.position.set(0.06, 0.45, -0.04); }
       for (const o of sc) o.visible = false; }
     this.outfit = 'ride'; this.sph = 0; this.swph = 0;
+    // a sok kis rész egyetlen hálóba, palettás anyaggal (az M.* színek változása magától átkerül)
+    { const parts = [], pal = []; this.root.traverse((o) => { if (o.isMesh && o.material !== this.hairCardMat) { parts.push(o); if (!pal.includes(o.material)) pal.push(o.material); } });
+      const mat = paletteMaterial(pal, 22, { clearcoatRoughness: 0.14 });
+      this.skins = buildSkins(this.root, [{ mat, meshes: parts, partShadow: true, attrs: (m) => ({ aPal: [pal.indexOf(m.material)] }) }], { center: [0, 0.1, 0], radius: 1.6 });
+      this.skins[0].onBeforeRender = mat.userData.sync; }
     this.lean = 0.1; this.rise = 0; this.time = 0;
     this._v = new THREE.Vector3(); this._w = new THREE.Vector3(); this._h = new THREE.Vector3(); this._f = new THREE.Vector3(); this._d = new THREE.Vector3(); this._p = new THREE.Vector3(); this._k = new THREE.Vector3(); this._fe = new THREE.Vector3(); this._u = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._e = new THREE.Euler();
     this.feetBody = [new THREE.Vector3(), new THREE.Vector3()];
